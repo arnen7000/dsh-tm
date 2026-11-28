@@ -6531,11 +6531,13 @@ def _ask_install_root():
         except Exception:
             pass
         # 2026-11-02：临时文件改为各槽自己的 .tmp，不再有集中目录
-        prev.config(text=T("版本装进：%s\n"
-                         "卸载备份：%s\n"
-                         "临时文件：各槽目录下的 .tmp")
-                         % (os.path.join(b, "dsh-versions"),
-                            os.path.join(b, "dsh备份")))
+        # 2026-11-28：改用 I18N.set_text —— 带参数的文案要记住模板，否则切
+        # 语言时 retranslate 反查不到（英文界面里整段中文就是这么来的）。
+        I18N.set_text(prev, "版本装进：%s\n"
+                            "卸载备份：%s\n"
+                            "临时文件：各槽目录下的 .tmp",
+                      os.path.join(b, "dsh-versions"),
+                      os.path.join(b, "dsh备份"))
 
     pv.trace_add("write", _refresh)
     _refresh()
@@ -6643,8 +6645,9 @@ def _dir_group(parent, padx=20):
     # 现在把"槽到底装在哪"作为**单独一行只读信息**显示，不再塞进长句。
     try:
         _slots_root = os.path.join(os.path.normpath(INSTALL_BASE), "dsh-versions")
-        ttk.Label(df, text=T("槽实际位置：%s\\<槽名>") % _slots_root,
-                  foreground=_MUTED).pack(anchor="w", pady=(6, 0))
+        _lbl_root = ttk.Label(df, foreground=_MUTED)
+        I18N.set_text(_lbl_root, "槽实际位置：%s\\<槽名>", _slots_root)
+        _lbl_root.pack(anchor="w", pady=(6, 0))
     except Exception:
         pass
     return ib, tr
@@ -8039,9 +8042,9 @@ def _dir_group_single(parent):
                           foreground=_MUTED, justify="left")
         _hint.pack(anchor="w", pady=(4, 0))
         _auto_wrap(_hint, pad=28)
-        _where = ttk.Label(df, text=T("版本根：%s\n临时文件默认位于各槽的 .tmp")
-                                    % _versions_root(),
-                           foreground=_MUTED, justify="left")
+        _where = ttk.Label(df, foreground=_MUTED, justify="left")
+        I18N.set_text(_where, "版本根：%s\n临时文件默认位于各槽的 .tmp",
+                      _versions_root())
         _where.pack(anchor="w", pady=(6, 0))
         _auto_wrap(_where, pad=28)
     else:
@@ -8258,14 +8261,14 @@ def settings_hub_dialog():
     lg = ttk.LabelFrame(host, text=T("日志"), padding=(12, 10))
     lg.pack(padx=16, fill="x", pady=(0, 14))
     _lsz, _llines = _log_stats()
-    _linfo = ttk.Label(lg, text=T("%s（%d 行）") % (_fmt_size(_lsz), _llines),
-                       foreground=_MUTED)
+    _linfo = ttk.Label(lg, foreground=_MUTED)
+    I18N.set_text(_linfo, "%s（%d 行）", _fmt_size(_lsz), _llines)
     _linfo.pack(anchor="w", pady=(0, 8))
 
     def _refresh_log_info():
         sz, ln = _log_stats()
         try:
-            _linfo.configure(text=T("%s（%d 行）") % (_fmt_size(sz), ln))
+            I18N.set_text(_linfo, "%s（%d 行）", _fmt_size(sz), ln)
         except Exception:
             pass
 
@@ -8446,10 +8449,10 @@ def _settings_display_dialog():
     tk.Spinbox(opt, from_=1, to=MAX_SLOTS, width=4, textvariable=mv,
                justify="center").pack(side="left", padx=6)
     ttk.Label(opt, text=T("个槽"), foreground=_MUTED).pack(side="left")
-    ttk.Label(win, text=T("上限 %d。勾选数超过它时只显示靠前的几个 —— "
-                        "想只看某几个，把不要的取消勾选即可。") % MAX_SLOTS,
-              foreground=_MUTED, wraplength=470, justify="left"
-              ).pack(padx=20, pady=(0, 12), anchor="w")
+    _lbl_cap = ttk.Label(win, foreground=_MUTED, wraplength=470, justify="left")
+    I18N.set_text(_lbl_cap, "上限 %d。勾选数超过它时只显示靠前的几个 —— "
+                            "想只看某几个，把不要的取消勾选即可。", MAX_SLOTS)
+    _lbl_cap.pack(padx=20, pady=(0, 12), anchor="w")
 
     # ── 目录（2026-10-31）──────────────────────────────────────────────
     # 放在浏览器之前：装在哪、临时文件在哪，比「用哪个浏览器打开」重要得多。

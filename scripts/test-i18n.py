@@ -112,6 +112,105 @@ def main():
     for k in ("启动", "停止", "设置", "界面语言", "卸载 / 移出管理"):
         chk("A7 关键文案有译文：%s" % k, k in en, en.get(k, "缺"))
 
+    # ── B. 带参数的文案必须能被 retranslate 重译 ─────────────────────────
+    # 2026-11-28 用户截图：英文界面里「目录」分组整段还是中文。
+    # 根因是 `text=T("版本根：%s…") % path` —— 文字里代入了路径，切语言时
+    # retranslate 反查不到 key，于是永远停在旧语言。set_text 把模板记在控件上。
+    if REPO not in sys.path:
+        sys.path.insert(0, REPO)
+    import dsh_i18n as I
+
+    class _W:
+        """够 retranslate 用的假控件（不需要真的 Tk）。"""
+
+        def __init__(self, text=""):
+            self._t = text
+            self._kids = []
+            self._cfg = {}
+
+        def winfo_children(self):
+            return self._kids
+
+        def cget(self, opt):
+            if opt == "text":
+                return self._t
+            raise KeyError(opt)
+
+        def configure(self, **kw):
+            if "text" in kw:
+                self._t = kw["text"]
+            self._cfg.update(kw)
+
+    _saved = I.lang()
+    try:
+        I.set_lang("zh")
+        _w = _W()
+        I.set_text(_w, "版本根：%s\n临时文件默认位于各槽的 .tmp", "D:/X")
+        chk("B1 set_text 先按当前语言渲染（含参数）",
+            _w.cget("text") == "版本根：D:/X\n临时文件默认位于各槽的 .tmp",
+            _w.cget("text"))
+        I.set_lang("en")
+        I.retranslate(_w)
+        _en_txt = _w.cget("text")
+        chk("B2 切英文后带参数的文案被重译（这是用户报的那个 bug）",
+            _en_txt.startswith("Versions directory: D:/X")
+            and "Temporary files" in _en_txt, _en_txt)
+        I.set_lang("zh")
+        I.retranslate(_w)
+        chk("B3 切回中文也正确",
+            _w.cget("text") == "版本根：D:/X\n临时文件默认位于各槽的 .tmp",
+            _w.cget("text"))
+
+        # 子控件也要被覆盖（设置窗是嵌套的）
+        _root = _W()
+        _child = _W()
+        _root._kids.append(_child)
+        I.set_text(_child, "上限 %d。勾选数超过它时只显示靠前的几个 —— "
+                           "想只看某几个，把不要的取消勾选即可。", 6)
+        I.set_lang("en")
+        I.retranslate(_root)
+        chk("B4 retranslate 会递归到子控件",
+            "6" in _child.cget("text") and CJK.search(_child.cget("text")) is None,
+            _child.cget("text")[:60])
+
+        # 不带参数的普通标签仍按老路子走（别把原机制改坏）
+        _plain = _W()
+        I.set_lang("zh")
+        _plain.configure(text="设置")
+        I.set_lang("en")
+        I.retranslate(_plain)
+        chk("B5 普通静态标签的反查机制没被破坏",
+            _plain.cget("text") == "Settings", _plain.cget("text"))
+    finally:
+        I.set_lang(_saved)
+
+    # ── C. 设置窗里不许再出现「模板 + 参数」直接塞给 text= 的写法 ─────────
+    # 这些标签活得比语言切换久，必须走 set_text 才能重译。
+    _src = io.open(os.path.join(REPO, "dsh_manager.pyw"), encoding="utf-8").read()
+    _tree = ast.parse(_src)
+
+    def _owner(lineno):
+        best = None
+        for n in ast.walk(_tree):
+            if (isinstance(n, ast.FunctionDef) and n.lineno <= lineno
+                    <= (getattr(n, "end_lineno", n.lineno) or n.lineno)):
+                if best is None or n.lineno > best.lineno:
+                    best = n
+        return best.name if best else ""
+
+    _long_lived = {"_dir_group", "_dir_group_single", "settings_hub_dialog"}
+    _bad_sites = []
+    for n in ast.walk(_tree):
+        if isinstance(n, ast.keyword) and n.arg == "text":
+            v = n.value
+            if (isinstance(v, ast.BinOp) and isinstance(v.op, ast.Mod)
+                    and isinstance(v.left, ast.Call)
+                    and getattr(v.left.func, "id", "") == "T"
+                    and _owner(v.lineno) in _long_lived):
+                _bad_sites.append("%s:%d" % (_owner(v.lineno), v.lineno))
+    chk("C1 设置窗里没有「text=T(...) % ...」的写法（要用 I18N.set_text）",
+        not _bad_sites, ", ".join(_bad_sites))
+
     if FAILS:
         print("\nRESULT: FAIL（%d 项）：%s" % (len(FAILS), "; ".join(FAILS)))
         return 1

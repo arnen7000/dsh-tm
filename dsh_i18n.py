@@ -120,11 +120,39 @@ def to_key(cur):
     return _reverse().get(cur)      # 是英文译文，反查
 
 
+def set_text(widget, key, *args, **kwargs):
+    """给控件设一条**带参数**的译文，并把模板记在控件上，供 retranslate 重译。
+
+    为什么需要它
+    ------------
+    `widget.configure(text=T(key) % args)` 有个洞：切语言时 `retranslate` 靠
+    **反查控件文字**找回 key，而代入参数后的文字（例如
+    `版本根：D:/DSHTMer/dsh-versions`）已经匹配不到模板 `版本根：%s…` ——
+    这类标签会永远停在切换前的语言。2026-11-28 用户截图报的就是这个：
+    英文界面里「目录」分组整段还是中文。
+
+    把模板和参数记在控件上（`_i18n_key`），重译时直接重放，不靠猜。
+    `kwargs` 透传给 `configure`（例如 `foreground=`）。
+    """
+    if kwargs:
+        widget.configure(**kwargs)
+    text = T(key) % args if args else T(key)
+    widget.configure(text=text)
+    try:
+        widget._i18n_key = (key, args)
+    except Exception:
+        pass
+    return text
+
+
 def retranslate(widget):
     """把 widget 及其全部子控件的 text 按当前语言重设，返回改动的控件数。
 
     只动 `text` 选项；`textvariable` 绑定的动态文本（状态行、路径）不碰 ——
     那些由各自的刷新逻辑重算。反查不到的（日志内容、拼接出来的句子）也跳过。
+
+    例外：经 `set_text()` 设过文案的控件带着 `_i18n_key`，直接按模板重放 ——
+    否则「模板 + 参数」的文案永远翻译不了。
     """
     n = 0
     stack = [widget]
@@ -138,6 +166,17 @@ def retranslate(widget):
             cur = w.cget("text")
         except Exception:
             continue
+        # 先看有没有「模板 + 参数」记录（set_text 设的），有就重放。
+        fmt = getattr(w, "_i18n_key", None)
+        if fmt:
+            try:
+                new = T(fmt[0]) % fmt[1] if fmt[1] else T(fmt[0])
+                if new != cur:
+                    w.configure(text=new)
+                    n += 1
+                continue
+            except Exception:
+                pass
         k = to_key(cur)
         if k is None:
             continue
