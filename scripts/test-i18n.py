@@ -211,6 +211,39 @@ def main():
     chk("C1 设置窗里没有「text=T(...) % ...」的写法（要用 I18N.set_text）",
         not _bad_sites, ", ".join(_bad_sites))
 
+    # ── D. 体检结果不能「停在旧语言」────────────────────────────────────
+    # dsh_health 的消息在**检查那一刻**就用 T() 翻译好了，缓存不会自己变。
+    # 切语言后如果不重查，英文界面里点开「槽体检」看到的还是中文。
+    _has_mark = "HEALTH_LANG = I18N.lang()" in _src
+    _has_cmp = "HEALTH_LANG != I18N.lang()" in _src
+    chk("D1 体检缓存记录语言，并在显示前比对（不一致就重查）",
+        _has_mark and _has_cmp,
+        "记录=%s 比对=%s" % (_has_mark, _has_cmp))
+
+    # 体检模块里的每一条文案，英文下都不能残留中文
+    if REPO not in sys.path:
+        sys.path.insert(0, REPO)
+    import dsh_health as _H
+    _hsrc = io.open(os.path.join(REPO, "dsh_health.py"), encoding="utf-8").read()
+    _htree = ast.parse(_hsrc)
+    _hkeys = set()
+    for _n in ast.walk(_htree):
+        if (isinstance(_n, ast.Call) and isinstance(_n.func, ast.Name)
+                and _n.func.id == "T" and _n.args
+                and isinstance(_n.args[0], ast.Constant)
+                and isinstance(_n.args[0].value, str)):
+            _hkeys.add(_n.args[0].value)
+    _saved2 = I.lang()
+    try:
+        I.set_lang("en")
+        _cjk_left = [k for k in _hkeys if CJK.search(I.T(k))]
+    finally:
+        I.set_lang(_saved2)
+    chk("D2 dsh_health 的每条文案在英文下都不含中文",
+        not _cjk_left and len(_hkeys) > 30,
+        "共 %d 条，残留 %d 条：%s" % (len(_hkeys), len(_cjk_left),
+                                    "；".join(x[:24] for x in _cjk_left[:5])))
+
     if FAILS:
         print("\nRESULT: FAIL（%d 项）：%s" % (len(FAILS), "; ".join(FAILS)))
         return 1

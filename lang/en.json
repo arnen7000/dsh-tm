@@ -1274,5 +1274,13 @@
   "[恢复插件] 完成：%s": "[Restore plugins] Done: %s",
   "\n\n⚠ 有 %d 个插件声明不支持该槽的 dsh %s：%s": "\n\n⚠ %d plugin(s) declare they do not support this slot's dsh %s: %s",
   "[界面] 完成回调出错：%s": "[UI] The completion callback raised: %s",
-  "操作已完成，但界面提示出错": "The operation finished, but the UI failed to report it"
+  "操作已完成，但界面提示出错": "The operation finished, but the UI failed to report it",
+  "复制后内容不一致": "Content differs after copying",
+  "硬链接 %d 个": "%d hard-linked",
+  "、复制 %d 个": ", %d copied",
+  "（硬链接不可用：%s）": " (hard links unavailable: %s)",
+  "已备份并核对通过：%d 个文件 → %s（%s）": "Backed up and verified: %d files -> %s (%s)",
+  "复制": "copy",
+  "[%s] 已备份并核对通过：%d 个文件 → %s（%s）": "[%s] Backed up and verified: %d files -> %s (%s)",
+  "[体检] 重查失败（沿用旧结果）：%s": "[Health] Re-check failed (keeping the previous result): %s"
 }

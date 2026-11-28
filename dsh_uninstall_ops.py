@@ -332,34 +332,72 @@ def _robocopy(src, dst):
     return (False, T("robocopy 退出码 %d") % proc.returncode)
 
 
-def _hardlink_tree(src, dst, fails):
-    """逐文件在 dst 建硬链接（不复制数据）。返回 True = 全部成功。
+_HARDLINK_COPY_CAP = 100     # 允许「个别文件退化为复制」的上限，超过就整树改走复制
+_HARDLINK_TRIES = 3          # 每个文件的尝试次数（占用/杀软扫描通常是瞬时的）
 
-    为什么值得：`profiles/*/node_modules` 动辄几万个小文件，复制 + 逐文件
-    SHA256 校验要十几分钟（2026-11-28 实测 v1 备份 341 MB / 27,182 文件
-    耗时 15 分 28 秒）。硬链接只改目录项，几秒完成，而且**数据只有一份**，
-    备份天然完整 —— 调用方可以跳过内容校验（见 verify_manifest）。
 
-    只在**同卷 + NTFS** 上生效；跨卷 / 文件系统不支持时返回 False，调用方
-    退回复制。失败前已经建好的链接**必须由调用方清掉**：硬链接和源文件是
-    同一份数据，直接让 robocopy 覆盖写会把源文件改坏。
+def _create_hardlink(link_path, src_path):
+    """CreateHardLinkW 的薄封装：成功 True，失败把 Win32 错误码记在 `last_error`。
+
+    单独抽成函数是为了**能测**：回归里把它替换掉，就能稳定模拟「某个文件链不上」。
     """
-    if os.name != "nt":
-        return False
-    try:
-        if os.stat(src).st_dev != os.stat(dst).st_dev:
-            return False                      # 跨卷：硬链接不可能成功
-    except OSError:
-        return False
     try:
         import ctypes
         from ctypes import wintypes
-        _fn = ctypes.WinDLL("kernel32", use_last_error=True).CreateHardLinkW
-        _fn.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.LPVOID]
-        _fn.restype = wintypes.BOOL
+        fn = ctypes.WinDLL("kernel32", use_last_error=True).CreateHardLinkW
+        fn.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.LPVOID]
+        fn.restype = wintypes.BOOL
     except Exception:
+        _create_hardlink.last_error = -1
+        return False
+    if fn(link_path, src_path, None):
+        _create_hardlink.last_error = 0
+        return True
+    _create_hardlink.last_error = ctypes.get_last_error()
+    return False
+
+
+_create_hardlink.last_error = 0
+
+
+def _hardlink_tree(src, dst, fails, info=None):
+    """逐文件在 dst 建硬链接（不复制数据）。返回 True = 整棵树处理完。
+
+    为什么值得：`profiles/*/node_modules` 动辄几万个小文件，复制 + 逐文件
+    SHA256 校验要十几分钟（2026-11-28 实测 v1 备份 341 MB / 27,182 文件
+    耗时 15 分 28 秒）。硬链接只改目录项，几秒完成，而且**数据只有一份**。
+
+    2026-11-28 第二次实测（v3，114 MB / 15,013 文件）**又退回了复制**，耗时
+    9 分 17 秒。旧实现是「第一个文件链不上就整树放弃」，一旦碰上瞬时占用 /
+    杀软扫描 / 单个怪文件，代价就是十几分钟，而且日志里看不出原因。现在：
+
+      · 每个文件最多试 `_HARDLINK_TRIES` 次（间隔 20 ms）；
+      · 仍失败就**复制这一个文件并当场比 SHA256**，不让一颗老鼠屎坏一锅汤；
+      · 需要复制的文件超过 `_HARDLINK_COPY_CAP` 才整树放弃 —— 那种情况交给
+        robocopy（多线程 + 全量校验）更划算；
+      · 失败原因（相对路径 + Win32 错误码）写进 `info["link_error"]`，调用方
+        会打到日志里，下次一眼就能看出为什么没走快路。
+
+    只在**同卷 + NTFS** 上生效；跨卷 / 文件系统不支持时返回 False，调用方
+    退回复制。失败时已经建好的链接**必须由调用方清掉**：硬链接和源文件是
+    同一份数据，直接让 robocopy 覆盖写会把源文件改坏。
+    """
+    if os.name != "nt":
+        if info is not None:
+            info["link_error"] = "not_windows"
+        return False
+    try:
+        if os.stat(src).st_dev != os.stat(dst).st_dev:
+            if info is not None:
+                info["link_error"] = "cross_volume"
+            return False
+    except OSError as e:
+        if info is not None:
+            info["link_error"] = "stat_failed: %s" % e
         return False
 
+    linked = copied = 0
+    first_err = ""
     stack = [(src, dst)]
     while stack:
         s, d = stack.pop()
@@ -367,6 +405,8 @@ def _hardlink_tree(src, dst, fails):
             entries = list(os.scandir(s))
         except OSError as e:
             fails.append((os.path.relpath(s, src) or ".", T("读不到目录：%s") % e))
+            if info is not None:
+                info["link_error"] = "scandir_failed: %s" % e
             return False
         for e in entries:
             target = os.path.join(d, e.name)
@@ -376,11 +416,47 @@ def _hardlink_tree(src, dst, fails):
                 if e.is_dir(follow_symlinks=False):
                     os.makedirs(target, exist_ok=True)
                     stack.append((e.path, target))
-                elif e.is_file(follow_symlinks=False):
-                    if not _fn(target, e.path, None):
-                        return False
-            except OSError:
+                    continue
+                if not e.is_file(follow_symlinks=False):
+                    continue
+            except OSError as ex:
+                fails.append((os.path.relpath(e.path, src), str(ex)))
                 return False
+
+            ok = False
+            for _attempt in range(_HARDLINK_TRIES):
+                if _create_hardlink(target, e.path):
+                    ok = True
+                    break
+                time.sleep(0.02)
+            if ok:
+                linked += 1
+                continue
+
+            if not first_err:
+                first_err = "%s (winerror=%s)" % (
+                    os.path.relpath(e.path, src),
+                    getattr(_create_hardlink, "last_error", "?"))
+            # 单个文件链不上 → 复制它，并**当场比内容**（不能只信 copy2 的返回）
+            try:
+                shutil.copy2(e.path, target)
+                if _file_digest(e.path) != _file_digest(target):
+                    fails.append((os.path.relpath(e.path, src),
+                                  T("复制后内容不一致")))
+                    return False
+            except OSError as ex:
+                fails.append((os.path.relpath(e.path, src), str(ex)))
+                return False
+            copied += 1
+            if copied > _HARDLINK_COPY_CAP:
+                if info is not None:
+                    info["link_error"] = "%s (copied>%d)" % (first_err,
+                                                             _HARDLINK_COPY_CAP)
+                return False
+
+    if info is not None:
+        info.update({"linked": True, "linked_count": linked,
+                     "copied_count": copied, "link_error": first_err})
     return True
 
 
@@ -420,7 +496,7 @@ def _copy_user_data(src, dst, failures=None, info=None):
     skipped = _collect_links(src, fails)
 
     # 快路 1：同卷硬链接（不复制数据，几秒）。见 _hardlink_tree 的说明。
-    if _hardlink_tree(src, dst, fails):
+    if _hardlink_tree(src, dst, fails, info):
         if info is not None:
             info["linked"] = True
         return skipped
@@ -673,11 +749,11 @@ def _backup_slot(plan, key, backup_root, stamp):
 
     links = []
     fails = []
+    info = {}
     verify = {"checked": 0, "missing": 0, "size_changed": 0, "copy_failed": 0}
     if home and os.path.isdir(home):
         missing, changed, total = [], [], 0
         try:
-            info = {}
             links = _copy_user_data(home, dst, fails, info)
             # 硬链接模式下源和目标共享同一份数据，逐文件算 SHA256 纯属浪费
             # （341 MB × 2 遍）；清单 + 大小已经足够。
@@ -688,7 +764,13 @@ def _backup_slot(plan, key, backup_root, stamp):
         except OSError as exc:
             fails.append((".", str(exc)))
         verify = {"checked": total, "missing": len(missing),
-                  "size_changed": len(changed), "copy_failed": len(fails)}
+                  "size_changed": len(changed), "copy_failed": len(fails),
+                  # 备份到底怎么做的 —— 2026-11-28 实测「说好秒级却花了 9 分」，
+                  # 当时日志里一个字都看不出来，所以现在必须写清楚。
+                  "mode": "hardlink" if info.get("linked") else "copy",
+                  "linked_count": info.get("linked_count", 0),
+                  "copied_count": info.get("copied_count", 0),
+                  "link_error": info.get("link_error", "")}
         if missing or changed or fails:
             fails.extend((path, T("备份内容与原文件不一致")) for path in changed)
             # **要么完整、要么中止**：源目录一个字节都还没删，用户修好占用/权限
@@ -1524,8 +1606,17 @@ def uninstall_slots(keys, config_path, home, repo, self_dir,
             p.on_step(T("[%s] 没有用户数据（.dsh-home 为空），未生成备份（实装 %s）")
                       % (key, d.get("version") or T("未知")))
         if d["backup"]:
-            p.on_step(T("[%s] 已备份并核对通过：%d 个文件 → %s")
-                      % (key, vfy.get("checked", 0), d["backup"]))
+            # 把「怎么备的」写进日志：秒级和十分钟的区别全在这行。
+            if vfy.get("mode") == "hardlink":
+                _how = T("硬链接 %d 个") % vfy.get("linked_count", 0)
+            else:
+                _how = T("复制")
+            if vfy.get("copied_count"):
+                _how += T("、复制 %d 个") % vfy["copied_count"]
+            if vfy.get("mode") != "hardlink" and vfy.get("link_error"):
+                _how += T("（硬链接不可用：%s）") % vfy["link_error"]
+            p.on_step(T("[%s] 已备份并核对通过：%d 个文件 → %s（%s）")
+                      % (key, vfy.get("checked", 0), d["backup"], _how))
         # 3) 删程序产物 + 用户数据（备份已成功，空壳不再保留）
         if plan.get("global_install"):
             try:

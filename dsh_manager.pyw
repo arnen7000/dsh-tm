@@ -3105,6 +3105,10 @@ except Exception as _e:
 
 HEALTH = {}          # 槽键 -> [(级别, 项目, 说明)]
 HEALTH_GLOBAL = []   # 跨槽问题（端口冲突等）
+# 体检结果是**在检查那一刻**按当时语言翻译好的字符串（dsh_health 里就是 T()）。
+# 切语言后缓存不会自己变，所以记下语言：不一致就重查一次，否则英文界面里点开
+# 「槽体检」看到的还是中文（2026-11-28 用户要求全面排查中英混排时发现）。
+HEALTH_LANG = None
 
 
 def _health_mark(key):
@@ -3143,9 +3147,10 @@ def _health_tip(key):
 
 def _health_apply(res, dialog=False):
     """把体检结果落进 HEALTH、写日志、（可选）开结果窗。"""
-    global HEALTH_GLOBAL
+    global HEALTH_GLOBAL, HEALTH_LANG
     HEALTH.clear()
     HEALTH_GLOBAL = []
+    HEALTH_LANG = I18N.lang()
     for key, items in (res or {}).items():
         if key == "_global":
             HEALTH_GLOBAL = list(items)
@@ -3173,7 +3178,15 @@ def _health_dialog():
 
     2026-11-14 用户要求把修复入口放在这里（而不是纳入对话框）—— 体检本来就是
     汇总"每个槽差在哪"的地方，在这里修最顺手。
+
+    2026-11-28：缓存是「检查那一刻的语言」，切过语言就重查一次再显示 ——
+    否则英文界面里点开这里还是中文。
     """
+    if HEALTH_MOD is not None and HEALTH_LANG != I18N.lang():
+        try:
+            _health_apply(HEALTH_MOD.check_all(VC), dialog=False)
+        except Exception as e:
+            log(T("[体检] 重查失败（沿用旧结果）：%s") % e)
     win = tk.Toplevel(root)
     win.title(T("槽体检结果"))
     win.transient(root)
@@ -8213,6 +8226,13 @@ def settings_hub_dialog():
         try:
             _refresh_theme_seg()        # 主题三按钮的文案刚变过
             _refresh_lang_seg()
+        except Exception:
+            pass
+        # 体检结果是按「检查那一刻的语言」翻译好的字符串，切语言不会自己变 ——
+        # 状态行的 ⚠ 悬停说明和「槽体检」窗口都读这份缓存，所以重查一次
+        # （后台线程，不卡界面；只读）。
+        try:
+            _run_health()
         except Exception:
             pass
         # 窗口标题不是控件的 text，retranslate 管不到，单独设一次

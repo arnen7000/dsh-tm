@@ -749,7 +749,7 @@ try:
     U._robocopy = lambda s, d: (False, "模拟 robocopy 失败，走逐文件")
     U.shutil.copy2 = _bad_copy2
     # 这一段专门验证「复制路径」的失败处理；硬链接是独立快路（见 §J）。
-    U._hardlink_tree = lambda s, d, f: False
+    U._hardlink_tree = lambda s, d, f, i=None: False
     try:
         fails9 = []
         sk9 = U._copy_user_data(home, os.path.join(HT, "bk-bad"), fails9)
@@ -851,7 +851,7 @@ try:
     _real_vfy, _real_hl8 = U.verify_backup, U._hardlink_tree
     U.verify_backup = lambda s, d: (["ghost-file.bin"], [], 7)   # 模拟核对不过
     # 硬链接模式走 verify_manifest，不走 verify_backup —— 这条要测后者。
-    U._hardlink_tree = lambda s, d, f: False
+    U._hardlink_tree = lambda s, d, f, i=None: False
     try:
         ok8, payload8, msg8 = U.uninstall_slots(
             ["v8"], cfgp8, HOME, REPO, FAKE8, versions_root=VER8,
@@ -1152,7 +1152,7 @@ try:
             _f.write("q" * 300)
     _dst2 = os.path.join(_J, "dst2")
     _real = U._hardlink_tree
-    U._hardlink_tree = lambda s, d, f: False
+    U._hardlink_tree = lambda s, d, f, i=None: False
     try:
         _info2, _fails2 = {}, []
         U._copy_user_data(_src2, _dst2, _fails2, _info2)
@@ -1187,6 +1187,84 @@ try:
     elif _r is not None:
         chk("J5 junction 被跳过并记进 links（不跟进去拷目标）", False,
             "mklink rc=%s" % _r.returncode)
+
+    # ── J6-J8（2026-11-28）：单个文件链不上，不该拖垮整棵树 ──────────────
+    # 背景：v3 卸载时备份花了 9 分 17 秒 —— 旧实现「第一个文件失败就整树回退成
+    # 复制」，而日志里看不出原因。现在改成「个别文件退化为复制 + 记录原因」。
+    _real_link = U._create_hardlink
+    _src6 = os.path.join(_J, "src6")
+    os.makedirs(_src6)
+    for _i in range(6):
+        with open(os.path.join(_src6, "f%02d.txt" % _i), "w",
+                  encoding="utf-8") as _f:
+            _f.write("z" * 400)
+
+    def _flaky(link, src):
+        if os.path.basename(src) == "f03.txt":
+            U._create_hardlink.last_error = 32     # ERROR_SHARING_VIOLATION
+            return False
+        return _real_link(link, src)
+
+    _dst6 = os.path.join(_J, "dst6")
+    os.makedirs(_dst6)
+    _info6, _fails6 = {}, []
+    U._create_hardlink = _flaky
+    try:
+        _ok6 = U._hardlink_tree(_src6, _dst6, _fails6, _info6)
+    finally:
+        U._create_hardlink = _real_link
+    chk("J6 个别文件链不上时，其余仍走硬链接、该文件退化为复制",
+        _ok6 is True and _info6.get("linked_count") == 5
+        and _info6.get("copied_count") == 1 and not _fails6
+        and "winerror=32" in (_info6.get("link_error") or ""),
+        str(_info6))
+    _p3 = os.path.join(_dst6, "f03.txt")
+    _pl = os.path.join(_dst6, "f00.txt")
+    chk("J6b 退化复制的那份内容与源一致，且只有它是独立副本",
+        open(_p3, encoding="utf-8").read() == "z" * 400
+        and os.stat(_p3).st_nlink == 1
+        and os.stat(_pl).st_nlink >= 2,
+        "copied_nlink=%s linked_nlink=%s"
+        % (os.stat(_p3).st_nlink, os.stat(_pl).st_nlink))
+
+    # 全部链不上且超过上限 → 整树放弃，让调用方走 robocopy（别在这里慢慢复制）
+    _cap_real = U._HARDLINK_COPY_CAP
+    U._HARDLINK_COPY_CAP = 2
+    U._create_hardlink = lambda link, src: False
+    _dst7 = os.path.join(_J, "dst7")
+    os.makedirs(_dst7)
+    _info7, _fails7 = {}, []
+    try:
+        _ok7 = U._hardlink_tree(_src6, _dst7, _fails7, _info7)
+    finally:
+        U._create_hardlink = _real_link
+        U._HARDLINK_COPY_CAP = _cap_real
+    chk("J7 需要复制的文件超过上限 → 整树放弃并记录原因",
+        _ok7 is False and "copied>" in (_info7.get("link_error") or ""),
+        str(_info7))
+
+    # _backup_slot 必须把「怎么备的」写进 verify，否则日志里看不出来
+    _slot8 = os.path.join(_J, "dshV8")
+    _home8 = os.path.join(_slot8, ".dsh-home")
+    os.makedirs(_home8)
+    for _i in range(3):
+        with open(os.path.join(_home8, "s%d.yaml" % _i), "w",
+                  encoding="utf-8") as _f:
+            _f.write("k: v\n")
+    _bk8 = os.path.join(_J, "bk8")
+    _vfy8 = {}
+    try:
+        _dst8, _vfy8 = U._backup_slot(
+            {"root": _slot8, "dsh_home": _home8, "label": "dshV8",
+             "port": 4080, "temp_dir": os.path.join(_slot8, ".tmp"),
+             "config": {}}, "v8", _bk8, "20260101-000000")
+    except Exception as _e:
+        chk("J8 _backup_slot 在 verify 里报告备份方式", False, repr(_e)[:120])
+    else:
+        chk("J8 _backup_slot 在 verify 里报告备份方式",
+            _vfy8.get("mode") == ("hardlink" if os.name == "nt" else "copy")
+            and _vfy8.get("linked_count", 0) + _vfy8.get("copied_count", 0) == 3,
+            str(_vfy8))
 finally:
     shutil.rmtree(_J, ignore_errors=True)
 
