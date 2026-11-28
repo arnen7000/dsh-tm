@@ -4058,7 +4058,24 @@ class _GuiProgress(OPS.Progress if OPS else object):
         except Exception:
             pass
         if self.done_cb:
-            self.done_cb(ok, payload, error)
+            # 完成回调自己抛异常时，界面必须回到可用状态并如实报错。
+            # 2026-11-28 实测：移动安装根目录的 done 只收两个参数，回调抛
+            # TypeError → `_actions_enabled(True)` 没执行 → 搬迁成功了但所有
+            # 按钮永久变灰，用户只能重启。这类"活干完了、界面废了"的形态比
+            # 报错难处理得多，所以在这里兜一层。
+            try:
+                self.done_cb(ok, payload, error)
+            except Exception as e:
+                try:
+                    _actions_enabled(True)
+                except Exception:
+                    pass
+                try:
+                    log(T("[界面] 完成回调出错：%s") % e)
+                    messagebox.showerror(
+                        T("操作已完成，但界面提示出错"), str(e))
+                except Exception:
+                    pass
 
 
 def _installed_keys_from(payload):

@@ -2101,6 +2101,23 @@ chk("Q1 找到的接线点数量合理（防 AST 扫描静默失效）",
 chk("Q2 每个 run_in_thread 的 work() 都返回三元组、每个 done() 都收三个参数",
     not _contract_bad, "; ".join(_contract_bad)[:300])
 
+# Q3：即使将来某个 done() 又写错，_GuiProgress._finish 也必须把回调包在 try 里
+# —— 回调抛异常时界面要能回到可用状态并报错，而不是"活干完了、按钮全灰"。
+_finish_fn = next((n for n in ast.walk(tree)
+                   if isinstance(n, ast.FunctionDef) and n.name == "_finish"), None)
+_guarded = False
+if _finish_fn is not None:
+    for _n in ast.walk(_finish_fn):
+        if isinstance(_n, ast.Try):
+            for _c in ast.walk(_n):
+                if (isinstance(_c, ast.Call) and isinstance(_c.func, ast.Attribute)
+                        and _c.func.attr == "done_cb"):
+                    _guarded = True
+_q3_ok = _finish_fn is not None and _guarded
+chk("Q3 完成回调被 try 包住（回调自己抛异常也不会锁死界面）", _q3_ok,
+    "" if _q3_ok else ("找不到 _finish" if _finish_fn is None
+                       else "done_cb 没有被 try 包住"))
+
 
 print()
 if FAILS:
