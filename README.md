@@ -913,6 +913,8 @@ git config core.hooksPath .githooks
 
 | 文档 | 内容 |
 |---|---|
+| [`docs/发布前自检清单.md`](docs/发布前自检清单.md) | **★ 每次发版照着走**：全量门禁 → 全量测试 → 打包 → 成品包冒烟 → CI 双绿 → 打 tag 发布 → 发布后核对 → 人工点检；每步都注明在防哪次历史事故 |
+| [`scripts/smoke-portable.py`](scripts/smoke-portable.py) | 成品包冒烟：解压要发出去的 zip，用包内 Python 真跑 `--version` / `list --json` / `doctor --json` |
 
 > 官方手册原文不随本仓库发布（体积大、且很快与具体版本脱节）。需要时看 dsh 官方文档站，或直接读你装的那个版本自带的 `node_modules\@deepseek-ai\dsh\docs\`。
 >

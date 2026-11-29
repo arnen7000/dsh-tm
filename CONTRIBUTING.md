@@ -94,6 +94,12 @@ token / sensitive-file scans); the full gate still needs a manual `check-all.ps1
 > Regressions create temp directories under `temp\` and remove them on exit;
 > `git status` should be clean afterwards.
 
+**Cutting a release** — follow [`docs/发布前自检清单.md`](docs/发布前自检清单.md) (release checklist).
+Short version: full `check-all.ps1` → every `scripts/test-*.py` → `make-portable.py` →
+`scripts/smoke-portable.py` → push and wait for **both** CI workflows → write
+`RELEASE-NOTES-<tag>.md` with the SHA256 → `publish-release.py` → verify the tag, the asset
+state and `/releases/latest`. Never tag before CI is green.
+
 ### Commits and PRs
 
 - Commit message: **English first, Chinese follows** (so both audiences can read it),
@@ -207,6 +213,12 @@ git config core.hooksPath .githooks
 全量门禁仍需手动跑 `check-all.ps1`。
 
 > 离线回归会在 `temp\` 下建临时目录并在结束时删掉；跑完 `git status` 应当是干净的。
+
+**发版**：照 [`docs/发布前自检清单.md`](docs/发布前自检清单.md) 走。简短版：全量
+`check-all.ps1` → 逐个跑 `scripts/test-*.py` → `make-portable.py` →
+`scripts/smoke-portable.py` → 推送并等**两个** CI 工作流都绿 → 写带 SHA256 的
+`RELEASE-NOTES-<tag>.md` → `publish-release.py` → 核对 tag / 附件状态 / `latest`。
+**CI 没绿不许打 tag。**
 
 ### 提交与 PR
 
