@@ -119,7 +119,6 @@ def adopt_existing(adopt_mod, node_modules, versions_root, config_path,
         return (False, "", T("这个目录不能纳入（体检不通过）：\n  ")
                 + "\n  ".join(info.get("problems") or [T("原因未知")])
                 + T("\n\n建议：改用「安装官方版 dsh」从官方源装一份完整的。"))
-    dsh_dir = info["dsh_dir"]
     ver = info["version"]
 
     existing = (read_config(config_path).get("versions") or {})

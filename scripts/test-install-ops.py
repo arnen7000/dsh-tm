@@ -15,7 +15,6 @@ O._run_npm 都在测试里换成替身，重点验证**失败时不清坏用户�
 import json
 import os
 import shutil
-import stat
 import sys
 import tempfile
 from unittest.mock import patch

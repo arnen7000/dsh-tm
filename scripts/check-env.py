@@ -12,7 +12,6 @@ import os
 import shutil
 import sys
 import subprocess
-import platform
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -108,7 +107,7 @@ def check_optional():
         return
     print(T("== 4. 可选依赖 =="))
     try:
-        import winreg
+        import winreg  # noqa: F401 —— 这里就是"能不能 import"的可用性探测
         ok(T("winreg 可用（注册表读快捷方式）"))
     except ImportError:
         warn(T("缺 winreg（仅影响读取已有 .lnk，不影响主流程）"))

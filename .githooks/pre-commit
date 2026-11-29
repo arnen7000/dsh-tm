@@ -100,4 +100,29 @@ for f in config.json dsh-manager.log .credentials.yaml; do
 done
 echo "[pre-commit] + 无敏感文件入库"
 
+# 5) ruff：只查"一定有问题"的规则（未定义名 / 语法错 / 明显 bug）。
+#    2026-11-29 加：本项目历史上反复踩「定义顺序」类错误（.pyw 静默失败、
+#    表现为"双击没反应"），ruff 的 F821（未定义名）能直接抓到。
+#    刻意**只开 F/E9**：全开会把 100+ 条风格问题变成噪音，钩子就没人愿意用了。
+if command -v ruff >/dev/null 2>&1; then
+    RUFF="ruff"
+elif [ -n "${PY:-}" ] && "$PY" -m ruff --version >/dev/null 2>&1; then
+    RUFF="$PY -m ruff"
+else
+    RUFF=""
+fi
+if [ -n "$RUFF" ]; then
+    if ! $RUFF check . --select F,E9 --exclude runtime,node_modules,.git,temp \
+            --quiet >/dev/null 2>&1; then
+        echo "[pre-commit] x ruff 发现未定义名/语法/明显 bug：" >&2
+        $RUFF check . --select F,E9 --exclude runtime,node_modules,.git,temp \
+            --output-format concise >&2 || true
+        echo "    修完再提交；若确认是误报，把该行加 noqa 并写清原因" >&2
+        exit 1
+    fi
+    echo "[pre-commit] + ruff (F/E9) 通过"
+else
+    echo "[pre-commit] - 跳过 ruff（未安装；pip install ruff 可启用）"
+fi
+
 echo "[pre-commit] 全部通过"

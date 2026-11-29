@@ -223,7 +223,6 @@ def main():
     # 体检模块里的每一条文案，英文下都不能残留中文
     if REPO not in sys.path:
         sys.path.insert(0, REPO)
-    import dsh_health as _H
     _hsrc = io.open(os.path.join(REPO, "dsh_health.py"), encoding="utf-8").read()
     _htree = ast.parse(_hsrc)
     _hkeys = set()

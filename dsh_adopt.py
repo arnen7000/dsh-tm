@@ -235,7 +235,6 @@ def inspect_adopt_source(node_modules, report_limit=5, *, in_place=False):
     # 4) 只是提醒的差异
     if not os.path.isfile(os.path.join(nm, "..", "package-lock.json")):
         info["warnings"].append(T("没有 package-lock.json（依赖版本没被钉住）"))
-    norm = nm.replace("\\", "/").lower()
     if is_global_install(nm):
         info["warnings"].append(
             T("这是 npm 全局安装（%s）—— 纳入会复制一份独立副本，"

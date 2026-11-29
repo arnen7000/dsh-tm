@@ -7,7 +7,6 @@
   2. **跑完不碰磁盘** —— 体检前后整个槽的文件清单、大小、mtime 完全一致。
      这是用户 2026-10-31 明确要求的设计原则：除安装/卸载外不单独动文件。
 """
-import hashlib
 import json
 import os
 import shutil
