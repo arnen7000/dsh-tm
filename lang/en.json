@@ -1283,5 +1283,9 @@
   "复制": "copy",
   "[%s] 已备份并核对通过：%d 个文件 → %s（%s）": "[%s] Backed up and verified: %d files -> %s (%s)",
   "[体检] 重查失败（沿用旧结果）：%s": "[Health] Re-check failed (keeping the previous result): %s",
-  "（当时没有运行中的 dsh 可探测；有槽跑起来后会再判一次）": " (no running dsh to probe at that moment; it is re-checked once a slot runs)"
+  "（当时没有运行中的 dsh 可探测；有槽跑起来后会再判一次）": " (no running dsh to probe at that moment; it is re-checked once a slot runs)",
+  "PID %d（%s）": "PID %d (%s)",
+  "未知程序": "unknown program",
+  "占用者：%s": " held by %s",
+  "关掉那个程序后再点「启动」即可；管理器不会去杀它。": "Close that program and press Start again; the manager never kills it."
 }

@@ -1064,12 +1064,47 @@ def gen_bats():
     except Exception:
         pass
 
+_PORT_OWNER_CACHE = {}     # 端口 -> (取数时刻, 占用者描述)；见 _port_owner_text
+
+
+def _port_owner_text(cfg):
+    """端口被外人占着时，尽量说出是谁：`PID 1234（svchost.exe）`。
+
+    2026-11-29 用户实测：装完 v2 点「启动」弹「端口 5080 已被占用」，
+    但没说是谁占的 —— 用户唯一能做的决定就是"要不要去关掉那个程序"，
+    所以必须给出 PID 和进程名。
+
+    `listener_ports()` 要跑一次 `netstat -ano`（几十毫秒），而状态行每 1.5 秒
+    刷一次；冲突状态下给它加 10 秒缓存，别把刷新拖慢。
+    """
+    port = cfg.get("port")
+    now = time.monotonic()
+    hit = _PORT_OWNER_CACHE.get(port)
+    if hit and now - hit[0] < 10:
+        return hit[1]
+    text = ""
+    if SLOT_PROCESS is not None:
+        try:
+            items = SLOT_PROCESS.foreign_listeners(cfg.get("bin_js"), port)
+        except Exception:
+            items = []
+        if items:
+            text = "、".join(T("PID %d（%s）") % (pid, name or T("未知程序"))
+                            for pid, name in items[:3])
+    _PORT_OWNER_CACHE[port] = (now, text)
+    return text
+
+
 def start_one(key):
     cfg = VC[key]
     ownership = SLOT_PROCESS.slot_state(cfg.get("bin_js"), cfg["port"])
     if ownership == "conflict":
-        messagebox.showwarning(T("端口被占用"),
-                               T("无法启动 %s：端口 %d 已被占用。") % (key, cfg["port"]))
+        who = _port_owner_text(cfg)
+        body = T("无法启动 %s：端口 %d 已被占用。") % (key, cfg["port"])
+        if who:
+            body += "\n\n" + T("占用者：%s") % who
+            body += "\n" + T("关掉那个程序后再点「启动」即可；管理器不会去杀它。")
+        messagebox.showwarning(T("端口被占用"), body)
         return
     if ownership == "owned" or proc_alive(procs.get(key)):
         return
@@ -5872,7 +5907,11 @@ def _log_state_change(key, prev, state, cfg, listen, ext_pid, tracked_p):
     elif state == "start_failed":
         log(T("[%s] 启动失败：未核实该槽在端口 %d 上监听。") % (key, cfg["port"]))
     elif state == "external_conflict":
-        log("[%s] %s" % (key, T("端口 %s 已被占用，无法确认归属。") % cfg["port"]))
+        _base = T("端口 %s 已被占用，无法确认归属。") % cfg["port"]
+        _who = _port_owner_text(cfg)
+        if _who:
+            _base += T("占用者：%s") % _who
+        log("[%s] %s" % (key, _base))
     elif state == "stopped":
         log(T("[%s] 状态变化: 已停止 端口=%d") % (key, cfg["port"]))
 
@@ -5914,7 +5953,11 @@ def _refresh_one(key):
         procs[key] = None
 
     if ownership == "conflict":
-        state, s = "external_conflict", T("端口 %s 已被占用，无法确认归属。") % cfg["port"]
+        state = "external_conflict"
+        s = T("端口 %s 已被占用，无法确认归属。") % cfg["port"]
+        _who = _port_owner_text(cfg)
+        if _who:
+            s += T("占用者：%s") % _who
     elif ownership == "owned":
         state = "running_tracked" if is_tracked else "running_external"
         s = T("运行中  pid=%s  :%d  ✓") % (p.child_pid if is_tracked else ext_pid, cfg["port"])

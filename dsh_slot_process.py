@@ -284,6 +284,33 @@ def slot_listeners(entrypoint, port):
     return set(owned), listeners
 
 
+def foreign_listeners(entrypoint, port):
+    """列出该端口上**不属于这个槽**的监听者：`[(pid, 进程名)]`。
+
+    为什么需要（2026-11-29 用户实测）：装完 v2 后点「启动」，弹出
+    「端口 5080 已被占用」——但**没说是谁占的**，用户只能来问"为什么"。
+    端口被外人占着时，用户唯一能做的决定就是"要不要去关掉那个程序"，
+    所以必须把 PID 和进程名给出来。
+
+    只在判成 conflict 时才调用（罕见路径），平时不增加开销。
+    拿不到进程信息时名字留空，调用方显示 PID 即可。
+    """
+    port = normalize_port(port)
+    if port is None:
+        return []
+    expected = normal_path(entrypoint) if entrypoint else None
+    out = []
+    for pid in listener_ports(port):
+        info = process_info(pid)
+        if expected and _entrypoint(info) == expected:
+            continue                    # 这是本槽自己的 dsh，不算外人
+        name = ""
+        if info is not None:
+            name = os.path.basename(getattr(info, "executable", "") or "")
+        out.append((int(pid), name))
+    return sorted(out)
+
+
 def port_reachable(port):
     port = normalize_port(port)
     if port is None:

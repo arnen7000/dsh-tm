@@ -186,6 +186,18 @@ class SlotProcessTests(unittest.TestCase):
             self.assertEqual(slot.stop_slot(self.entry, self.port, tracked=proc.pid), 0)
         self.assertIsNone(proc.poll())
 
+    def test_foreign_listeners_names_the_other_process(self):
+        """端口被外人占着时要说出是谁 —— 2026-11-29 用户实测：装完 v2 点启动，
+        只弹出「端口 5080 已被占用」，没说占用者是谁，用户只能来问"为什么"。"""
+        import dsh_slot_process as slot
+        proc = self.start_external(self.decoy)
+        # 从槽 A 的视角：占着端口的是外人，必须点名到 PID
+        foreign = slot.foreign_listeners(str(self.entry), self.port)
+        self.assertEqual([pid for pid, _ in foreign], [proc.pid])
+        self.assertTrue(foreign[0][1], "应该带上进程名（node.exe / node）")
+        # 从槽 B 的视角：那是它自己的进程，不算外人
+        self.assertEqual(slot.foreign_listeners(str(self.decoy), self.port), [])
+
     def test_supervisor_redacts_split_token_and_captures_url_in_memory(self):
         import dsh_slot_process as slot
         log_path = self.root / "manager.log"
