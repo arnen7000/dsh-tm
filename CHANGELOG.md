@@ -23,6 +23,13 @@
   实现：`dsh_slot_process.foreign_listeners()` 返回该端口上**不属于本槽**的监听者，
   只在判成 `conflict` 时调用；状态行每 1.5 秒刷一次，所以给它加了 10 秒缓存。
 
+### 改进
+
+- **pre-commit 钩子不再吞掉回归失败**：它原来用 `"$PY" "$t" | tail -1`，
+  管道让退出码变成 `tail` 的 —— 任何一套崩溃都照样打印「离线回归通过」
+  （当天 `test-manager-logic.py` 抛 `NameError` 就是这么溜过去的）。现在按退出码判定，
+  失败打印尾部并阻断；脚本缺失也算失败。已注入失败实测：钩子 rc=1。
+
 ### 新增
 
 - **`scripts/capture-screenshot.ps1`：半自动重拍 README 截图**。它完成「启动管理器 →

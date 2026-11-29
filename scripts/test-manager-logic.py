@@ -1693,7 +1693,8 @@ chk("C3z22e 日志扫描偏移随软刷新重建（新槽不会 KeyError）",
     in _fn_body("_reload_config_after_change")
     and "procs.get(key)" in _fn_body("_scan_slot"))
 
-def check_slot_status(ownership, owners, age, exit_code=None, uninstalling=False):
+def check_slot_status(ownership, owners, age, exit_code=None, uninstalling=False,
+                     foreign=None):
     from types import SimpleNamespace
 
     rendered = []
@@ -1703,7 +1704,7 @@ def check_slot_status(ownership, owners, age, exit_code=None, uninstalling=False
                            launched_at=time.monotonic() - age,
                            start_confirmed=False)
     cfg = {"port": 4080, "bin_js": "slot/bin.js"}
-    ns, _ = harvest(["proc_alive", "_refresh_one"], ns_extra={
+    ns, _ = harvest(["proc_alive", "_refresh_one", "_port_owner_text"], ns_extra={
         "VC": {"v1": cfg}, "INSTALLED": {"v1": ""}, "procs": {"v1": proc},
         "BUSY": {"uninstalling": {"v1"}} if uninstalling else {},
         "auth_urls": {"v1": ""}, "_DETECT": {"v1": {
@@ -1714,7 +1715,10 @@ def check_slot_status(ownership, owners, age, exit_code=None, uninstalling=False
         "_installed_version": lambda *a: "", "_health_mark": lambda *a: "",
         "_log_state_change": lambda *a: None, "_STATUS_COLORS": {}, "_MUTED": "",
         "status_vars": {"v1": SimpleNamespace(set=rendered.append)}, "status_lbls": {},
-        "SLOT_PROCESS": SimpleNamespace(START_TIMEOUT=20),
+        # 端口被外人占着时 _port_owner_text 会问它「谁在听」
+        "_PORT_OWNER_CACHE": {},
+        "SLOT_PROCESS": SimpleNamespace(START_TIMEOUT=20,
+                                        foreign_listeners=lambda *a: list(foreign or [])),
     })
     ns["_refresh_one"]("v1")
     return ns["_prev_state"].get("v1"), ns["procs"]["v1"], rendered
@@ -1722,6 +1726,13 @@ def check_slot_status(ownership, owners, age, exit_code=None, uninstalling=False
 _status_foreign, _ignored, _render_foreign = check_slot_status("conflict", {}, 1)
 chk("C3z22f 跟踪的进程尚未监听时，外来监听显示端口占用",
     _status_foreign == "external_conflict", str(_render_foreign))
+# 2026-11-29：装完 v2 点「启动」只弹「端口 5080 已被占用」，没说是谁占的。
+_status_who, _i, _render_who = check_slot_status("conflict", {}, 1,
+                                               foreign=[(1234, "node.exe")])
+chk("C3z22i 端口被外人占用时，状态行点名 PID 与进程名",    _status_who == "external_conflict"
+    and any("1234" in r and "node.exe" in r for r in _render_who),
+    str(_render_who))
+
 _status_timed_out, _pending_timed_out, _render_timed_out = check_slot_status("idle", {}, 21)
 chk("C3z22g 启动超时有明确状态，并允许冷启动继续初始化",
     _status_timed_out == "start_timed_out" and _pending_timed_out is not None,
