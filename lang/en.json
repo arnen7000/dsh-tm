@@ -1282,5 +1282,6 @@
   "已备份并核对通过：%d 个文件 → %s（%s）": "Backed up and verified: %d files -> %s (%s)",
   "复制": "copy",
   "[%s] 已备份并核对通过：%d 个文件 → %s（%s）": "[%s] Backed up and verified: %d files -> %s (%s)",
-  "[体检] 重查失败（沿用旧结果）：%s": "[Health] Re-check failed (keeping the previous result): %s"
+  "[体检] 重查失败（沿用旧结果）：%s": "[Health] Re-check failed (keeping the previous result): %s",
+  "（当时没有运行中的 dsh 可探测；有槽跑起来后会再判一次）": " (no running dsh to probe at that moment; it is re-checked once a slot runs)"
 }

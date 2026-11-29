@@ -5849,6 +5849,16 @@ def _log_state_change(key, prev, state, cfg, listen, ext_pid, tracked_p):
     """只在状态「类别」变化时写日志，避免每 1.5s 轮询刷屏；
     便于以后用 Agent 复盘 运行/外部运行/冲突/停止 的切换。"""
     pid = ((tracked_p.child_pid or tracked_p.pid) if proc_alive(tracked_p) else None)
+    # 2026-11-29：启动时若一个槽都没在跑，「结束进程」只能记「未知」（没有可探测
+    # 的子进程）。等真有槽跑起来了补测一次 —— 那时结论才有意义，且只补一次。
+    if (state in ("running_tracked", "running_external")
+            and _CAPS.get("done") and _CAPS.get("kill") is None
+            and not _CAPS.get("retried")):
+        _CAPS["retried"] = True
+        try:
+            _start_capability_check()
+        except Exception:
+            pass
     if state == "running_tracked":
         log(T("[%s] 状态变化: 运行中（本管理器启动）pid=%s 端口=%d") % (key, pid, cfg["port"]))
     elif state == "running_external":
@@ -6195,9 +6205,15 @@ def _start_capability_check():
         if not _CAPS["done"]:
             root.after(300, _poll); return
         _read_ok, _kill_ok = _CAPS["read"], _CAPS["kill"]
+        # 「未知」有两种：探测失败（罕见）和**没有可探测的目标**（启动时一个槽都
+        # 没在跑，最常见）。后者不是权限问题，必须写清楚，否则用户会以为出事了
+        # （2026-11-29 用户就问过「结束进程=未知 正常么」）。
+        _kill_txt = _cap_txt(_kill_ok)
+        if _kill_ok is None:
+            _kill_txt += T("（当时没有运行中的 dsh 可探测；有槽跑起来后会再判一次）")
         # 只记日志，**不弹任何框**。理由见下。
         log(T("[权限] 能力实测：读命令行=%s，结束进程=%s")
-            % (_cap_txt(_read_ok), _cap_txt(_kill_ok)))
+            % (_cap_txt(_read_ok), _kill_txt))
         # ── 2026-10-31：移除启动时的"建议以管理员身份运行"弹框 ────────────
         # 本产品的定位是「不注册环境变量、轻量、严谨、靠谱」，用户不该在启动时
         # 被一个权限相关的弹框拦住。事实层面也支持这样做：
