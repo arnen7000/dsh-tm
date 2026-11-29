@@ -423,18 +423,26 @@ if ($Fast) {
         (Join-Path $Repo "scripts\test-storage-safety.py"),
         (Join-Path $Repo "scripts\test-log-levels.py"),
         # 便携包发布一致性：包内 VERSION / CHANGELOG / 引导文件必须与文件名同源
-        (Join-Path $Repo "scripts\test-portable.py"),
-        (Join-Path $Repo "tests\test-manager.py"),
-        (Join-Path $Repo "scripts\test-manager.py")
+        (Join-Path $Repo "scripts\test-portable.py")
     )
+    # 2026-11-29：这里以前是 `$all | Where-Object { Test-Path $_ }` —— 不存在的
+    # 套件被**静默跳过**。仓库里真挂着两个根本不存在的路径（tests\test-manager.py、
+    # scripts\test-manager.py），于是门禁一直少跑而照样绿。对外发布前必须堵死：
+    # **注册了就必须存在**，少一套就红。
+    $missingSuites = @($all | Where-Object { -not (Test-Path -LiteralPath $_) })
+    if ($missingSuites.Count -gt 0) {
+        Bad ("注册了但不存在的回归脚本：" + ($missingSuites -join "、"))
+    }
+    $cand = @($all | Where-Object { Test-Path -LiteralPath $_ })
     # 注意：`@(...) | Where-Object {…}` 只命中 1 个时会被**展开成字符串**，
     # 于是 $cand[0] 变成第一个字符（曾实测取到 "E"）。用外层 @() 强制保持数组。
-    $cand = @($all | Where-Object { Test-Path $_ })
     if (-not $PyExe) {
         Warn "跳过离线回归：没有可用的 Python 解释器（见 0/6）"
     } elseif ($cand.Count -eq 0) {
-        Warn "没找到离线测试脚本（候选：scripts\test-manager-logic.py、scripts\test-adopt-logic.py、scripts\test-install-ops.py、scripts\test-slot-ops.py、scripts\test-bat-text.py、scripts\test-ui-prefs.py、scripts\test-health.py、scripts\test-drift.py、scripts\test-standalone.py、scripts\test-tk-selfheal.py、tests\test-manager.py、scripts\test-manager.py）"
+        Warn "没找到离线测试脚本（候选：scripts\test-manager-logic.py、scripts\test-adopt-logic.py、scripts\test-install-ops.py、scripts\test-slot-ops.py、scripts\test-bat-text.py、scripts\test-ui-prefs.py、scripts\test-health.py、scripts\test-drift.py、scripts\test-standalone.py、scripts\test-tk-selfheal.py、scripts\test-cli.py、scripts\test-config-guard.py、scripts\test-cli-boundary.py、scripts\test-config-compat.py、scripts\test-log-mask.py、scripts\test-i18n.py、scripts\test-move.py、scripts\test-storage-safety.py、scripts\test-log-levels.py、scripts\test-portable.py）"
     } else {
+        # 把「这一轮到底跑了几套」打出来：数字掉下去要能一眼看见（2026-11-29）。
+        Ok ("离线回归 " + $cand.Count + " 套")
         # 卫生闸：回归**不许**在真实盘上留东西。
         # 历史事故（2026-10-31）：test-install-ops.py 真调 run_official_install /
         # adopt_existing，test-bat-text.py 真把 bat 交给 cmd 跑，两边都会 makedirs

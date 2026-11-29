@@ -103,11 +103,27 @@ in the source install — adopting only copies and registers a dsh that already 
 **Uninstall vs detach**
 
 - **Uninstall** stops the process, backs up user data (`.dsh-home` — sessions / credentials /
-  plugin config), then deletes the slot directory. Anything **you** put there is deleted too
-  and not backed up; the confirmation dialog names those files.
+  plugin config), then deletes the slot directory. On the same volume the backup is built from
+  **hard links**: ~15 s for 15,000 files and no extra disk space (cross-volume falls back to a
+  multi-threaded copy). Anything **you** put there is deleted too and not backed up; the
+  confirmation dialog names those files.
 - **Detach** only removes the slot from `config.json`. Not one byte on disk changes —
   `dsh.bat` / `kill-<port>.bat` / `dsh-cli.bat` stay in the slot, so double-clicking still
   starts it. Re-adopt it later as-is (same port, no copying).
+
+**Restore plugins into another slot** — Settings → Version management → *Restore plugins from
+backup…*: pick a backup, pick a target slot, start. It appends the backup's user plugins to the
+target `package.json` (dependencies + `dsh.profile.bundles`), copies `cordis.patch.yml` /
+`pnpm-workspace.yaml`, then runs `corepack pnpm install` inside the slot and verifies every
+plugin directory. Sessions and credentials are **not** restored, plugin versions the target
+already has are kept (conflicts are listed), and the old `pnpm-lock.yaml` is not copied. The
+target manifest is backed up as `.bak-<stamp>` first.
+
+Before you start, the dialog checks each plugin's declared dsh range against **the target
+slot's** version, using the same rule dsh itself applies (`engines.dsh` decides alone,
+otherwise every `@deepseek-ai/dsh*` peer, always with `includePrerelease`). The result is
+advisory only: it never blocks the install and never changes the versions being installed —
+whether a plugin works with a given dsh build is yours to judge.
 
 **Slot health check** — reports how the current state differs from what is registered.
 Read-only by default; pick a slot and click **Repair…** to fill in only what is missing

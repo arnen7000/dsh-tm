@@ -251,6 +251,8 @@ runtime\python\python.exe scripts\check-env.py
 
 备份目录：`<安装根>\dsh备份\<槽名>-userdata-<时间戳>\`，里面 `_meta.json` 记着实装版本号与来源。
 
+> **备份很快**：同一磁盘卷上用的是**硬链接**（不复制数据、不额外占空间），实测 15,000 个文件约 15 秒；跨卷或文件系统不支持时自动退回 `robocopy` 多线程复制。个别文件链不上（被占用 / 杀软扫描）只会复制那一个并当场校验，不会把整棵树拖回慢路径。完成日志会写明这一轮「硬链接 N 个 / 复制 N 个」。
+
 ### 4.6 安装 / 移出 / 纳入：三者关系
 
 三个动作都只做一件事，边界如下：
@@ -567,7 +569,7 @@ GUI、CLI、`doctor` 用的是 `dsh_config_guard.py` 里同一份判据。
   `slots` / `errors`；加字段不升版本，**改已有字段名 / 枚举值 / `ok` 的含义要升**
 - `effect` 取自 `dsh-tm.py` 的 `CMD_CLASS` 唯一分类表（`read` / `runtime_write`）。
   `main()` 有注册闸门：命令漏分类、分类表里混进 `disk_write` 都会当场失败，
-  第 18 套回归还会把这张表与 `docs/agent-api.md` 逐项对账。写命令一律带
+  `test-cli-boundary.py` 还会把这张表与 `docs/agent-api.md` 逐项对账。写命令一律带
   `changed[]`，只读命令不带；给了未登记的槽名会带 `unknown_slots[]`
 - **`ok` 有两种含义**：只读命令 = 命令跑通（槽是否健康看 `level`）；写操作 =
   目标状态真的达成（`start` 后端口要在听，`stop` 后端口要不通）
