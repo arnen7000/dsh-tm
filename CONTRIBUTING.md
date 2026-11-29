@@ -77,7 +77,7 @@ out in the release notes). The six rules below are the ones you must know before
 ### Running tests
 
 ```powershell
-# Full pre-release gate: 6 static checks + 22 offline regressions (~3.5 min)
+# Full pre-release gate: 6 static checks + 23 offline regressions (~3.5 min)
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-all.ps1
 
 # Static checks only (fast, for frequent edits)
@@ -203,7 +203,7 @@ pythonw dsh_manager.pyw           # 无控制台（与发布版一致，异常�
 ### 跑测试
 
 ```powershell
-# 提交前总检：6 项静态检查 + 22 套离线回归（约 3.5 分钟）
+# 提交前总检：6 项静态检查 + 23 套离线回归（约 3.5 分钟）
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-all.ps1
 
 # 只跑静态检查（快，适合频繁改）

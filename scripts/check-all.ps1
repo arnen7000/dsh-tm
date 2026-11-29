@@ -427,7 +427,10 @@ if ($Fast) {
         # 槽归属 + 批量操作（真起 node 监听，约 40 秒；没有 node 会整类跳过）。
         # 2026-11-29 之前只由 macOS 工作流跑 —— 而"别杀错进程"正是 Windows 上最
         # 需要守的东西，本地门禁不该漏。
-        (Join-Path $Repo "scripts\test-slot-process.py")
+        (Join-Path $Repo "scripts\test-slot-process.py"),
+        # 文档与事实对账：套数 / VERSION vs CHANGELOG / 工作流里不许写死版本号。
+        # 2026-11-29 同一组数字手工改过三次（19→21→22），所以让机器查。
+        (Join-Path $Repo "scripts\test-docs-consistency.py")
     )
     # 2026-11-29：这里以前是 `$all | Where-Object { Test-Path $_ }` —— 不存在的
     # 套件被**静默跳过**。仓库里真挂着两个根本不存在的路径（tests\test-manager.py、

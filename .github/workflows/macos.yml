@@ -9,8 +9,9 @@ on:
 permissions:
   contents: read
 
-env:
-  RELEASE_VERSION: '0.1.15'
+# 版本号不在这里写死：唯一来源是仓库根的 VERSION，由 `version` 作业读出，
+# 再由 publish 作业按需引用。2026-11-29 之前这里是 '0.1.15' 字面量，
+# 一旦启用签名发布就会发错版本。
 
 jobs:
   package:
@@ -183,11 +184,13 @@ jobs:
 
   publish:
     name: Publish the verified cross-platform release
-    needs: [sign, windows-portable]
+    needs: [sign, windows-portable, version]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
-      group: dsh-tm-release-v0.1.15
+      group: dsh-tm-signed-release
+    env:
+      RELEASE_VERSION: ${{ needs.version.outputs.version }}
     permissions:
       contents: write
     steps:
@@ -231,9 +234,9 @@ jobs:
           cat > release-notes.md <<'EOF'
           修复旧槽接回时重复拼接版本目录和卸载结果误报。
 
-          - Windows 10 / 11 x64 下载 `dsh-tm-0.1.15-portable.zip`。
-          - Apple Silicon 下载 `DSH-TM-0.1.15-macos-arm64.zip`。
-          - Intel Mac 下载 `DSH-TM-0.1.15-macos-x64.zip`。
+          - Windows 10 / 11 x64 下载 `dsh-tm-@V@-portable.zip`。
+          - Apple Silicon 下载 `DSH-TM-@V@-macos-arm64.zip`。
+          - Intel Mac 下载 `DSH-TM-@V@-macos-x64.zip`。
 
           两个 Mac App 已使用 Developer ID 签名，并经 Apple 公证和票据装订。
 
@@ -249,10 +252,12 @@ jobs:
           - macOS arm64 和 x64 包的最低部署目标是 13.5。此次 CI 只覆盖 macOS 15。最低系统版本上的实际启动、物理双屏和成品 GUI 安装卸载全流程未由此运行验证。
           - Windows 便携包面向 Windows 10 / 11 x64。普通桌面安装上的端到端实测未由此运行验证。
 
-          [本地验收记录](https://github.com/arnen7000/dsh-tm/blob/v0.1.15/docs/test-coverage-v0.1.15.md)
+          [变更记录](https://github.com/arnen7000/dsh-tm/blob/v@V@/CHANGELOG.md)
 
           ## SHA-256
           EOF
+          # heredoc 是 quoted 的（反引号不能当命令执行），版本号用占位符回填
+          sed -i "s/@V@/$RELEASE_VERSION/g" release-notes.md
           for zip in "${packages[@]}"; do
             printf '\n- `%s` `%s`\n' "$zip" "$(cut -d ' ' -f 1 "$zip.sha256")" >> release-notes.md
           done
