@@ -13,6 +13,15 @@
 
 ## [待发布]
 
+### 新增
+
+- **`scripts/capture-screenshot.ps1`：半自动重拍 README 截图**。它完成「启动管理器 →
+  等窗口 → `PrintWindow(PW_CLIENTONLY)` 抓客户区 → 关掉」，设置窗那张会自动点
+  「设置」按钮再抓。起因：README 的主图一直写着 `v0.1.1`，设置窗截图里**没有**
+  「从备份恢复插件…」按钮（0.1.16 的旗舰功能），而手拍很容易忘。
+  已用它重拍 `docs/images/main-window.jpg`（0.1.19、800×600）与
+  `docs/images/settings.jpg`（504×781，含「从备份恢复插件…」与修好的「版本根：」文案）。
+
 ### 改进
 
 - **本地门禁补上 `test-slot-process.py`**（22 套，全量约 3.5 分钟）：它真起 node 监听，
