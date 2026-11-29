@@ -1728,8 +1728,9 @@ chk("C3z22f 跟踪的进程尚未监听时，外来监听显示端口占用",
     _status_foreign == "external_conflict", str(_render_foreign))
 # 2026-11-29：装完 v2 点「启动」只弹「端口 5080 已被占用」，没说是谁占的。
 _status_who, _i, _render_who = check_slot_status("conflict", {}, 1,
-                                               foreign=[(1234, "node.exe")])
-chk("C3z22i 端口被外人占用时，状态行点名 PID 与进程名",    _status_who == "external_conflict"
+                                                 foreign=[(1234, "node.exe")])
+chk("C3z22m 端口被外人占用时，状态行点名 PID 与进程名",
+    _status_who == "external_conflict"
     and any("1234" in r and "node.exe" in r for r in _render_who),
     str(_render_who))
 
@@ -1743,6 +1744,21 @@ chk("C3z22h 端口核实属于跟踪的子进程后显示运行中",
 _status_reused, _ignored, _render_reused = check_slot_status("owned", {901: "new"}, 1)
 chk("C3z22i PID 已复用时不把外部进程认成本窗口启动的进程",
     _status_reused == "running_external", str(_render_reused))
+
+# 2026-11-29：补测判据。旧写法要求「探测已完成」，而 v1 启动和权限行打在同一秒，
+# 于是补测被跳过，日志变成「v1 明明在跑，却说没有运行中的 dsh 可探测」。
+_caps_ns, _ = harvest(["_caps_needs_reprobe"])
+_need = _caps_ns["_caps_needs_reprobe"]
+chk("C3z22n 探测没结论 + 有槽在跑 → 需要补测（与探测是否已结束无关）",
+    _need({"kill": None, "done": False}, True) is True
+    and _need({"kill": None, "done": True}, True) is True,
+    "%s / %s" % (_need({"kill": None, "done": False}, True),
+                 _need({"kill": None, "done": True}, True)))
+chk("C3z22o 已有结论 / 没目标 / 已补测过 → 不补测",
+    _need({"kill": True}, True) is False
+    and _need({"kill": False}, True) is False
+    and _need({"kill": None}, False) is False
+    and _need({"kill": None, "retried": True}, True) is False)
 _status_exited, _stopped_exited, _render_exited = check_slot_status("idle", {}, 1, exit_code=1)
 chk("C3z22j 监听前进程退出立即显示失败",
     _status_exited == "start_failed" and _stopped_exited is None, str(_render_exited))

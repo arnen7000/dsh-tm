@@ -5885,10 +5885,10 @@ def _log_state_change(key, prev, state, cfg, listen, ext_pid, tracked_p):
     便于以后用 Agent 复盘 运行/外部运行/冲突/停止 的切换。"""
     pid = ((tracked_p.child_pid or tracked_p.pid) if proc_alive(tracked_p) else None)
     # 2026-11-29：启动时若一个槽都没在跑，「结束进程」只能记「未知」（没有可探测
-    # 的子进程）。等真有槽跑起来了补测一次 —— 那时结论才有意义，且只补一次。
+    # 的子进程）。等真有槽跑起来了补测一次 —— 判据见 `_caps_needs_reprobe`，
+    # 不要求探测已结束（旧写法要求 done=True，正是它让补测被跳过）。
     if (state in ("running_tracked", "running_external")
-            and _CAPS.get("done") and _CAPS.get("kill") is None
-            and not _CAPS.get("retried")):
+            and _caps_needs_reprobe(_CAPS, True)):
         _CAPS["retried"] = True
         try:
             _start_capability_check()
@@ -6230,6 +6230,26 @@ def _probe_kill_capability():
 def _cap_txt(v):
     return {True: T("可用"), False: T("不可用")}.get(v, T("未知"))
 
+
+def _caps_needs_reprobe(caps, any_running):
+    """这次权限探测没目标、而现在有槽在跑 → 值得补测一次。
+
+    2026-11-29 修：补测原来只在 `_log_state_change` 里触发，条件里还要求
+    `_CAPS["done"]` 为真。可那一刻探测线程往往**还没结束**（用户实测：v1 启动
+    和权限行打在同一秒），于是补测被整个跳过 —— 界面上就成了「v1 明明在跑，
+    日志却说『没有运行中的 dsh 可探测』」。现在判断只看「没结论 + 有目标 +
+    没补过」，与探测是否已完成无关；`_poll` 也会再判一次，两条路都不漏。
+    """
+    return (caps.get("kill") is None and not caps.get("retried")
+            and bool(any_running))
+
+
+def _any_slot_alive():
+    try:
+        return any(proc_alive(p) for p in list(procs.values()) if p)
+    except Exception:
+        return False
+
 def _start_capability_check():
     def _worker():
         try:
@@ -6257,6 +6277,14 @@ def _start_capability_check():
         # 只记日志，**不弹任何框**。理由见下。
         log(T("[权限] 能力实测：读命令行=%s，结束进程=%s")
             % (_cap_txt(_read_ok), _kill_txt))
+        # 这次没结论（启动时没有在跑的 dsh），而现在有槽跑起来了 → 补测一次。
+        # 放在这里而不是只放在 _log_state_change：那条路要求探测已结束，会漏。
+        if _caps_needs_reprobe(_CAPS, _any_slot_alive()):
+            _CAPS["retried"] = True
+            try:
+                _start_capability_check()
+            except Exception:
+                pass
         # ── 2026-10-31：移除启动时的"建议以管理员身份运行"弹框 ────────────
         # 本产品的定位是「不注册环境变量、轻量、严谨、靠谱」，用户不该在启动时
         # 被一个权限相关的弹框拦住。事实层面也支持这样做：
