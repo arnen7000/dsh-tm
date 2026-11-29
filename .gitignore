@@ -70,3 +70,7 @@ docs/DeepSeek-Harness使用手册-旧版-*.md
 
 # ── AI 助手的工作区记忆（含本机路径与排障笔记，因人而异）──
 .workbuddy-ai/
+
+# 2026-11-29：这张截图的日志区含本机用户名（家目录路径），不能进公开仓库。
+# 文件保留在 docs/images 供本地使用；README 用的是 main-window.jpg / settings.jpg。
+/docs/images/主界面2-V0.1.19.png
