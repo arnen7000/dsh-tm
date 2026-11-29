@@ -57,6 +57,29 @@ runtime\python\python.exe scripts\check-env.py --lang en
 
 (From a source checkout, use `python scripts\check-env.py --lang en` instead.)
 
+## What is verified, and what is only designed
+
+The rule: **"verified" must point at a suite or a measurement.** Anything without evidence is
+listed as unverified rather than "should work".
+
+| Platform | Scope | Evidence | Status |
+|---|---|---|---|
+| **Windows 10 / 11 x64** | everything | 22 offline suites + portable-package smoke test + manual pass | ✅ verified |
+| **Windows 10 / 11 x64** | hard-link backup fast path | measured 14.8 s / 15,000 files; regression `test-slot-ops` J9 (2,000 files must be `nlink>=2`) | ✅ verified |
+| **macOS 13.5+ (arm64 / x64)** | build, launch, install / start / stop inside the app | CI: every `scripts/test-*.py` + `test-macos-app.py --app` + native window test | ⚠️ **CI only, not verified on real hardware** |
+| **macOS** | hard-link backup fast path | `_hardlink_tree()` returns `link_error=not_windows` | ❌ **never used; backups are plain copies** (an order of magnitude slower) |
+| **macOS** | performance numbers | none | ❌ no data |
+| **Windows Server / LTSC / N** | everything | none | ❌ untested |
+| **Linux** | — | no package | ❌ unsupported |
+
+Two things people misread:
+
+1. **The code is cross-platform, the verification is not.** There are macOS / Linux branches in
+   `dsh_platform.py` and CI runs the whole suite on macOS, but the primary verification and all
+   performance numbers come from Windows.
+2. **"macOS build exists" is not "macOS behaves the same".** The backup fast path only works on
+   Windows/NTFS; on macOS a backup copies every file.
+
 ## Quick start
 
 1. Unpack the release anywhere (e.g. `D:\DSH-TM`).
