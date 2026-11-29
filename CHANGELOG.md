@@ -13,6 +13,16 @@
 
 ## [待发布]
 
+### 改进
+
+- **本地门禁补上 `test-slot-process.py`**（22 套，全量约 3.5 分钟）：它真起 node 监听，
+  验的是「槽归属判定 + 批量操作」，也就是**别杀错进程**这条底线 —— 之前只由 macOS
+  工作流跑，而 Windows 才是最需要它的平台。没有 node 时整类跳过，不会误红。
+- **删掉 `macos.yml` 里一直没触发的 `publish-github` 作业**：它的触发条件是提交信息
+  以 `chore(release): publish GitHub v0.1.15` 开头，从 0.1.15 之后**再没运行过**，
+  里面的版本号与发布说明也全写死在 0.1.15。未签名包由 `dist/publish-release.py` 发布，
+  签名包走 `check-signing-environment → sign → publish` 那条需要人工审批的通道。
+
 ### 新增
 
 - **发布前自检清单** [`docs/发布前自检清单.md`](docs/发布前自检清单.md)：全量门禁 →

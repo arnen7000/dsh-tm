@@ -95,100 +95,11 @@ jobs:
     with:
       version: ${{ needs.version.outputs.version }}
 
-  publish-github:
-    name: Publish tested GitHub release packages
-    needs: [package, windows-portable]
-    if: >-
-      github.repository == 'arnen7000/dsh-tm' &&
-      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      startsWith(github.event.head_commit.message, 'chore(release): publish GitHub v0.1.15')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    concurrency:
-      group: dsh-tm-release-v0.1.15
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          pattern: macos-*-unsigned
-          merge-multiple: true
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: windows-portable
-      - name: Verify and publish the release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          tag="v${RELEASE_VERSION}"
-          packages=("dsh-tm-$RELEASE_VERSION-portable.zip"
-                    "DSH-TM-$RELEASE_VERSION-macos-arm64-unsigned.zip"
-                    "DSH-TM-$RELEASE_VERSION-macos-x64-unsigned.zip")
-          assets=()
-          for zip in "${packages[@]}"; do
-            sha256sum --check --strict "$zip.sha256"
-            assets+=("$zip" "$zip.sha256")
-          done
-          if gh api "repos/$GH_REPO/git/ref/tags/$tag" --silent 2>/dev/null; then
-            tagged_commit=$(gh api "repos/$GH_REPO/commits/$tag" --jq '.sha')
-            [[ "$tagged_commit" == "$GITHUB_SHA" ]] || {
-              echo "Tag $tag already points to a different commit."
-              exit 1
-            }
-          fi
-
-          cat > release-notes.md <<'EOF'
-          修复旧槽接回时重复拼接版本目录和卸载结果误报。扫描找到符合标准的旧槽后，可原地修复登记和启动脚本。卸载找不到登记目录时会保留槽位并说明原因。
-
-          - Windows x64 下载 `dsh-tm-0.1.15-portable.zip`。
-          - Apple Silicon 下载 `DSH-TM-0.1.15-macos-arm64-unsigned.zip`。
-          - Intel Mac 下载 `DSH-TM-0.1.15-macos-x64-unsigned.zip`。
-
-          Mac 包使用临时签名，尚未取得 Developer ID 签名或 Apple 公证。macOS 可能拦截首次启动。
-
-          ## 验证范围
-
-          **本机成品实测**
-
-          - Apple Silicon macOS 27.0.1。用隔离的真实 dsh `0.2.0-rc.2` 在成品 GUI 实测扫描、原地接回、启动、取消卸载及确认卸载。核对弹窗、备份内容、整槽目录删除和端口释放。
-
-          **本次 CI 实测**
-
-          - macOS 15，GitHub 托管 Apple Silicon 和 Intel runner。两种架构均启动了解包后的 App，并用包内运行时真实安装 `0.2.2-rc.1` 和 `0.2.2-rc.5`，验证 HTTP 认证与启停。App 启动与生命周期分开测试。
-          - Windows x64，GitHub 托管 `windows-latest` runner。通过源码回归，以及解包后的 CLI、Python/Tk、Node/npm 与进程安全检查。
-
-          **设计支持，尚缺本次实机验收证据**
-
-          - macOS arm64 和 x64 包的最低部署目标是 13.5。此次 CI 只覆盖 macOS 15。最低系统版本上的实际启动、物理双屏和成品 GUI 安装卸载全流程未由此运行验证。
-          - Windows 便携包面向 Windows 10 / 11 x64。普通桌面安装上的端到端实测未由此运行验证。
-
-          [Mac 安装与首次启动说明](https://github.com/arnen7000/dsh-tm/blob/v0.1.15/docs/macos.md) ·
-          [变更记录](https://github.com/arnen7000/dsh-tm/blob/v0.1.15/CHANGELOG.md) ·
-          [使用手册与开发文档](https://github.com/arnen7000/dsh-tm/tree/v0.1.15/docs) ·
-          [本地验收记录](https://github.com/arnen7000/dsh-tm/blob/v0.1.15/docs/test-coverage-v0.1.15.md)
-
-          ## SHA-256
-          EOF
-          for zip in "${packages[@]}"; do
-            printf '\n- `%s` `%s`\n' "$zip" "$(cut -d ' ' -f 1 "$zip.sha256")" >> release-notes.md
-          done
-          printf '\n[同一提交的三平台构建和测试](%s/%s/actions/runs/%s)\n' \
-            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> release-notes.md
-
-          if draft_target=$(gh release view "$tag" --json isDraft,isPrerelease,targetCommitish \
-            --jq 'select(.isDraft and (.isPrerelease | not)) | .targetCommitish' 2>/dev/null); then
-            [[ "$draft_target" == "$GITHUB_SHA" ]] || {
-              echo "Release $tag already exists. Inspect it before retrying."
-              exit 1
-            }
-            gh release upload "$tag" "${assets[@]}" --clobber
-          else
-            gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" \
-              --notes-file release-notes.md --draft "${assets[@]}"
-          fi
-          gh release edit "$tag" --draft=false --latest
+  # 2026-11-29：删掉了原来的 publish-github 作业 —— 它的 if 条件是「提交信息以
+  # 'chore(release): publish GitHub v0.1.15' 开头」，从 0.1.15 之后**再没触发过**，
+  # 里面的版本号、发布说明、链接也全写死在 0.1.15。未签名包现在由
+  # dist/publish-release.py 发布（见 docs/发布前自检清单.md）；签名包走下面
+  # check-signing-environment → sign → publish 这条需要人工审批的通道。
 
   check-signing-environment:
     name: Check human approval for macOS signing
