@@ -49,6 +49,11 @@ pythonw dsh_manager.pyw           # no console (same as release; exceptions are 
 
 ### Six hard rules
 
+Anything listed in [`docs/基线.md`](docs/基线.md) is a **contract**: changing it needs the
+five steps there (doc first, bump the number, mark it breaking, add a regression, call it
+out in the release notes). The six rules below are the ones you must know before editing code.
+
+
 1. **`.bat` must be GBK + CRLF + no BOM.** UTF-8 splits adjacent Chinese `REM` lines;
    cmd returns 255 and the window flashes and closes. Write bats only through
    `_write_bat` / `dsh_install_ops._gen_slot_bats`; `scripts/test-bat-text.py` guards this.
@@ -174,6 +179,11 @@ pythonw dsh_manager.pyw           # 无控制台（与发布版一致，异常�
 | `scripts/make-portable.py` | 打「解压即用」发布包（源码 + 精简 runtime） |
 
 ### 六条硬约束（改代码前先记住）
+
+先说更高一层：[`docs/基线.md`](docs/基线.md) 里列的是**契约** —— 改它要走那里写的
+五步（先改文档、升号、CHANGELOG 标破坏性、补回归、发布说明单列）。下面六条是
+改代码前必须知道的底线。
+
 
 1. **`.bat` 必须是 GBK + CRLF + 无 BOM**。UTF-8 会让相邻中文 `REM` 撕裂，cmd 报 255、双击闪退。
    写 bat 只能走 `_write_bat` / `dsh_install_ops._gen_slot_bats`，回归 `scripts/test-bat-text.py` 守着。

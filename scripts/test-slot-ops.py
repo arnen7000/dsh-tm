@@ -9,6 +9,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -1268,6 +1269,30 @@ try:
                 _vfy8.get("mode") == ("hardlink" if os.name == "nt" else "copy")
                 and _vfy8.get("linked_count", 0) + _vfy8.get("copied_count", 0) == 3,
                 str(_vfy8))
+
+        # J9（2026-11-29，见 docs/基线.md §4）：快路径的**规模**回归。
+        # 判据优先看 nlink —— 退回复制时是 1，比耗时更早、更确定地暴露问题；
+        # 耗时只做 10 倍余量的粗阈值，防止"功能对但慢得离谱"。
+        _src9 = os.path.join(_J, "src9")
+        _dst9 = os.path.join(_J, "dst9")
+        os.makedirs(_src9)
+        os.makedirs(_dst9)
+        for _i in range(2000):
+            with open(os.path.join(_src9, "f%04d.bin" % _i), "wb") as _f:
+                _f.write(b"x" * 512)
+        _t0 = time.time()
+        _info9, _fails9 = {}, []
+        _ok9 = U._hardlink_tree(_src9, _dst9, _fails9, _info9)
+        _el9 = time.time() - _t0
+        _plain9 = 0
+        for _i in range(2000):
+            if os.stat(os.path.join(_dst9, "f%04d.bin" % _i)).st_nlink < 2:
+                _plain9 += 1
+        chk("J9 2,000 个文件全部走硬链接（退回复制会在这里先红）",
+            _ok9 is True and _info9.get("linked_count") == 2000 and _plain9 == 0,
+            "ok=%s linked=%s nlink<2=%d" % (_ok9, _info9.get("linked_count"), _plain9))
+        chk("J9b 2,000 个文件建链耗时 < 20 秒（粗阈值，10 倍余量）",
+            _el9 < 20, "%.2fs" % _el9)
 finally:
     shutil.rmtree(_J, ignore_errors=True)
 
