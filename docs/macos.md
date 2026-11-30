@@ -104,3 +104,69 @@ Windows 便携包与两个架构的 macOS 构建通过后，打开该运行的 *
 
 通过签名验收后合并 PR。若同一运行的发布任务已因等待合并而停止，重跑该发布任务。
 发布任务校验 `main` 源码与已签名源码一致，核对三个 ZIP 的校验值，然后创建正式 GitHub Release。
+
+## 真机验收：备份链路（每次发 macOS 相关改动都要跑）
+
+**背景**：备份有三档降级 —— 硬链接（仅 Windows）→ `robocopy`（仅 Windows）→ 逐文件 Python 复制。
+macOS 只能走第三档，所以**慢是预期**，不是 bug。这里要采集的是"慢多少、数据对不对"。
+
+> ⚠️ 用**不重要的槽**做这件事。卸载会删掉槽目录（备份成功之后）。
+
+### 1. 卸载前，记三个数
+
+```bash
+CFG="$HOME/Library/Application Support/DSH-TM"     # 配置与日志
+SLOT="$HOME/dsh-versions/dshV2"                    # 按实际 install_base 改
+
+du -sh "$SLOT/.dsh-home"                           # 体积
+find "$SLOT/.dsh-home" | wc -l                     # 条目数（含目录）
+find "$SLOT/.dsh-home" -type l | wc -l             # 符号链接数
+```
+
+### 2. 卸载，并记下点「确认」的时刻
+
+设置 → 版本管理 → 卸载 / 移出管理 → 选中该槽 → 卸载选中。
+
+### 3. 卸载后，记四个数
+
+```bash
+BK=$(ls -td "$HOME/dsh备份"/*/ | head -1)          # install_base 下的 dsh备份
+du -sh "$BK"
+find "$BK" | wc -l
+cat "$BK/_meta.json"
+[ -f "$BK/_links.json" ] && grep -c '"path"' "$BK/_links.json"
+```
+
+### 4. 从日志取关键行
+
+```bash
+grep -E "已备份并核对通过|硬链接不可用" "$CFG/dsh-manager.log" | tail -3
+```
+
+期望看到（**这是正确的**）：
+
+```
+[v2] 已备份并核对通过：NNN 个文件 → /Users/…/dsh备份/v2-userdata-20261130-…（复制（硬链接不可用：not_windows））
+```
+
+### 5. 判定标准
+
+| 检查 | 通过标准 |
+|---|---|
+| 备份条目数 | 与卸载前相差不超过「符号链接数 + 1」（差的是 `_links.json`） |
+| `_meta.json` | 有槽名 / 实装版本 / 端口 / 数据目录 |
+| `_links.json` | 条数 ≈ 卸载前的符号链接数；目标路径原样记录 |
+| 日志里的备份方式 | `复制（硬链接不可用：not_windows）` —— **预期如此** |
+| 耗时 | 记下来。这是决定"要不要给 macOS 实现快路"的唯一依据 |
+| 槽目录 | 卸载后整个消失，不留空壳 |
+| 备份可读 | 随便 `cat` 几个 `.yaml` / 会话文件，内容非空 |
+
+### 6. 要发回去的东西
+
+- 第 1、3 步的数字
+- 第 4 步的日志行
+- 耗时（两次时间戳之差）
+
+> 有了这些数据才能决定下一步：如果 macOS 上几百 MB 的槽要十几分钟，
+> 就值得实现 POSIX 硬链接（`os.link`）或 APFS 克隆（`clonefile`，写时复制、与源互不影响）；
+> 如果只有一两分钟，就不值得为它引入跨平台风险。
