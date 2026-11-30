@@ -5,6 +5,8 @@
 # 这里按路径覆盖，只钉必需的，不改全局行为。
 .githooks/*  text eol=lf
 *.sh         text eol=lf
+# .command 是 macOS 双击运行的脚本，同样必须 LF（CRLF 会 bad interpreter）
+*.command    text eol=lf
 
 # .bat 必须 CRLF：cmd.exe 按 ANSI 代码页(GBK) 逐字节解析，行尾形态与编码同属一类坑
 # （2026-10-15 的「dsh-cli.bat 双击没反应」就是编码+行尾没被钉住造成的）。

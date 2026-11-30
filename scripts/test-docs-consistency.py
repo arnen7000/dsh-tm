@@ -107,6 +107,22 @@ if os.path.isfile(base_path):
     ck("**适用版本" in body, "基线文档声明了适用版本")
     ck("变更记录" in body, "基线文档有变更记录表")
 
+# ── 6. shell 脚本必须是 LF 行尾 ──────────────────────────────────
+# CRLF 的 .sh / .command 在 macOS 上会报 `bad interpreter: /bin/bash^M`，
+# 表现就是「双击没反应」，而 Windows 上一点异常都看不出来。
+SKIP_DIRS = {".git", "runtime", "node_modules", "temp", "dist", ".workbuddy-ai"}
+crlf = []
+for dirpath, dirnames, filenames in os.walk(ROOT):
+    dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+    for name in filenames:
+        if not name.endswith((".sh", ".command")):
+            continue
+        full = os.path.join(dirpath, name)
+        with open(full, "rb") as f:
+            if b"\r\n" in f.read():
+                crlf.append(os.path.relpath(full, ROOT))
+ck(not crlf, "shell 脚本是 LF 行尾（CRLF 会让 macOS 报 bad interpreter）", crlf)
+
 print("")
 if FAILS:
     print("RESULT: FAIL（%d/%d 项）：%s" % (len(FAILS), TOTAL, "; ".join(FAILS)))

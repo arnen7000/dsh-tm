@@ -23,14 +23,17 @@
 - **发布说明里冻结的链接**：原来指向 `v0.1.15/docs/test-coverage-v0.1.15.md`，
   改成指向**该版本**的 `CHANGELOG.md`。
 
-### 文档
-
-- **`docs/macos.md` 增加「真机验收：备份链路」**：macOS 的备份只能走「逐文件 Python 复制」
-  （硬链接与 `robocopy` 都只在 Windows 上可用），所以慢是预期。这一节给出可照抄的命令 ——
-  卸载前后各记几个数（体积 / 条目数 / 符号链接数）、从日志取 `已备份并核对通过 …（复制（硬链接不可用：not_windows））`
-  这一行、以及七条判定标准。采集到的耗时决定下一步是否值得实现 POSIX 硬链接或 APFS 克隆。
-
 ### 新增
+
+- **`scripts/collect-macos-report.command`：macOS 一键采集**。用户要在 Mac 上验证备份链路，
+  但「打开终端、逐条粘贴命令」对 Windows 用户不友好。这个脚本**只读**（不删不改），
+  一次跑完把系统版本、根卷格式、每个槽的体积/条目数/符号链接数、备份目录内容、
+  日志里与备份相关的行写到桌面的 `dsh-tm-report-*.txt` 并自动打开。
+  没有 python 依赖（用 `sed` 抠 `install_base`），桌面写不了就退回用户目录再到 `/tmp`。
+- **`test-docs-consistency` 增加第 13 项：shell 脚本必须是 LF 行尾**。CRLF 的
+  `.sh` / `.command` 在 macOS 上会报 `bad interpreter: /bin/bash^M`，表现为「双击没反应」，
+  而 Windows 上一点异常都看不出来。同时在 `.gitattributes` 里钉住 `*.command eol=lf`，
+  并在索引里给它设了可执行位（`100755`）。注入 CRLF 实测会红。
 
 - **文档一致性回归 `scripts/test-docs-consistency.py`（第 23 套）**：同一组数字（回归套数）
   在五个文件里出现过，今天手工改过三次（19→21→22），每次都要靠人记得全改。现在机器查：
@@ -40,6 +43,13 @@
   - 基线文档的契约编号必须连续、必须声明适用版本与变更记录。
   **注入故障实测会红**：把 CONTRIBUTING 改成 21 套、给 `ci.yml` 塞
   `RELEASE_VERSION: '1.2.3'`、在 CHANGELOG 中间插第二个 `[待发布]` —— 三次都当场 FAIL。
+
+### 文档
+
+- **`docs/macos.md` 增加「真机验收：备份链路」**：macOS 的备份只能走「逐文件 Python 复制」
+  （硬链接与 `robocopy` 都只在 Windows 上可用），所以慢是预期。这一节给出可照抄的命令 ——
+  卸载前后各记几个数（体积 / 条目数 / 符号链接数）、从日志取 `已备份并核对通过 …（复制（硬链接不可用：not_windows））`
+  这一行、以及七条判定标准。采集到的耗时决定下一步是否值得实现 POSIX 硬链接或 APFS 克隆。
 
 ## [0.1.21]
 
