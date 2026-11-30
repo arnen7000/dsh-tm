@@ -930,6 +930,7 @@ git config core.hooksPath .githooks
 | [`docs/基线.md`](docs/基线.md) | **★ 承诺不变的东西都在这里**：B1–B11 契约（CLI JSON / `ok` 语义 / 配置结构 / 槽与备份布局 / 端口规则…）、支持范围、性能基线；改这些要按它的流程走 |
 | [`docs/工程经验总结.md`](docs/工程经验总结.md) | **★ 想懂"为什么这么写"读这篇**：开工前六问、八类反复咬人的坑、四层测试体系、发布前体检清单、与插件开发的对照 |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | 环境、代码地图、六条硬约束、跑测试、提交信息约定 |
+| [`docs/双机开发.md`](docs/双机开发.md) | **两台机器（Windows / macOS）怎么衔接**：换机器五步、`scripts/preflight.py` 开工自检、一次只允许一台机器发版、哪些东西不跟着走 |
 | [`docs/agent-api.md`](docs/agent-api.md) | **Agent / 脚本接口契约**（中英双语）：`--json` 固定 schema、读写分界、错误码、示例 |
 
 ### 发新版本（维护者）

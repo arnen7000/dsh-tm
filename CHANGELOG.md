@@ -25,6 +25,13 @@
 
 ### 新增
 
+- **双机开发流程 [`docs/双机开发.md`](docs/双机开发.md) + `scripts/preflight.py`**：
+  在 Windows 与 macOS 之间来回开发时，「忘了 pull / 忘了 push / 新机器钩子是关的 /
+  两边各发一个版本」这四件事最容易出事。文档给了换机器的五步（离开前 push、到岗后
+  `pull --ff-only`）、`wip/<机器>/<主题>` 分支约定、一次只允许一台机器发版的规则、
+  以及「哪些东西不跟着走」（`config.json`、备份、日志，还有 AI 的会话记忆）。
+  `scripts/preflight.py` 把自检做成 30 秒命令：工作区、领先/落后、钩子、ruff、tkinter、
+  VERSION 与最新 tag、远端遗留的 wip 分支 —— 有 FAIL 才返回非 0。
 - **`scripts/collect-macos-report.command`：macOS 一键采集**。用户要在 Mac 上验证备份链路，
   但「打开终端、逐条粘贴命令」对 Windows 用户不友好。这个脚本**只读**（不删不改），
   一次跑完把系统版本、根卷格式、每个槽的体积/条目数/符号链接数、备份目录内容、

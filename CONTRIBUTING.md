@@ -125,6 +125,12 @@ state and `/releases/latest`. Never tag before CI is green.
 
 ### Multiple machines
 
+Full protocol: [`docs/双机开发.md`](docs/双机开发.md) (Chinese). The short version:
+**GitHub `main` is the only sync channel** — never leave unpushed commits behind when you
+switch machines, and run `python scripts/preflight.py` before starting (it checks the tree
+is clean, whether you are ahead/behind, whether the commit hook is enabled on this fresh
+clone, ruff, tkinter, and whether a release is pending).
+
 - Moving to another machine is just `git clone` + Python with tkinter; `config.json`
   is generated, never copied.
 - **Do not** sync `config.json` or `dsh备份` between machines — they contain
@@ -245,6 +251,10 @@ git config core.hooksPath .githooks
 - CI（`.github/workflows/ci.yml`）会在 windows-latest 上跑全量总检；红了先本地复现。
 
 ### 多机开发
+
+完整流程见 [`docs/双机开发.md`](docs/双机开发.md)。短版本：**GitHub 的 `main` 是唯一同步通道** ——
+换机器前不许留未推送的提交；开工前先跑 `python scripts/preflight.py`（查工作区是否干净、
+是否落后/领先、新 clone 上钩子有没有启用、ruff、tkinter、有没有待发布条目）。
 
 - 换机器只要 `git clone` + 装 Python（带 tkinter）；`config.json` 会自动生成，不需要从别处拷。
 - **不要**把 `config.json` 或 `dsh备份` 在机器之间同步 —— 里面是本机绝对路径和明文凭据。
