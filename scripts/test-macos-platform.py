@@ -1,5 +1,6 @@
 """Exercise the shared Darwin paths and standalone launchers without an npm download."""
 import ast
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -18,6 +19,48 @@ import dsh_install_ops
 
 @unittest.skipUnless(sys.platform == "darwin", "macOS")
 class MacPlatformTests(unittest.TestCase):
+    def test_report_collects_slots_and_backups_from_configured_paths(self):
+        script = Path(__file__).with_name("collect-macos-report.command")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tools = root / "bin"
+            tools.mkdir()
+            stub = tools / "open"
+            stub.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            stub.chmod(0o755)
+            for case, configured in enumerate((None, "<appsupport>/DSH-TM",
+                                                '<home>/DSH "QA" slots'), start=1):
+                with self.subTest(install_base=configured):
+                    home = root / ("test home %d" % case)
+                    support = home / "Library" / "Application Support" / "DSH-TM"
+                    support.mkdir(parents=True)
+                    config = {"versions": {}}
+                    if configured is not None:
+                        config["install_base"] = configured
+                    (support / "config.json").write_text(json.dumps(config), encoding="utf-8-sig")
+                    base = support if case < 3 else home / 'DSH "QA" slots'
+                    data = base / "dsh-versions" / "dshV1" / ".dsh-home"
+                    data.mkdir(parents=True)
+                    (data.parent / "dsh.command").touch()
+                    backup = base / "dsh备份" / "test backup with spaces"
+                    backup.mkdir(parents=True)
+                    (backup / "_meta.json").write_text("{}", encoding="utf-8")
+                    (support / "dsh-manager.log").write_text(
+                        "已备份并核对通过 fixture\n", encoding="utf-8")
+                    result = subprocess.run(
+                        ["/bin/bash", str(script)], capture_output=True,
+                        encoding="utf-8", errors="replace", timeout=30,
+                        env=dict(os.environ, HOME=str(home),
+                                 PATH=str(tools) + os.pathsep + os.environ["PATH"]),
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stderr, "")
+                    for line in ("[dshV1]", "启动脚本：dsh.command", "[test backup with spaces]",
+                                 "_meta.json：有", "已备份并核对通过 fixture", "报告结束"):
+                        self.assertIn(line, result.stdout)
+                    report, = (home / "Desktop").glob("dsh-tm-report-*.txt")
+                    self.assertIn("报告结束", report.read_text(encoding="utf-8"))
+
     def test_source_version_check_distinguishes_annotations_from_regex_strings(self):
         script = Path(__file__).with_name("check-env.py").read_text(encoding="utf-8")
         definitions = [node for node in ast.parse(script).body

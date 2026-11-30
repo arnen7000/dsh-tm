@@ -13,8 +13,13 @@
 
 ## [待发布]
 
+## [0.1.22]
+
 ### 修复
 
+- **macOS 采集报告中途退出或漏报**：修正 Bash 变量边界，用系统 `plutil` 读取带 BOM 的配置，
+  按目录保留含空格的路径，识别 Mac 启动脚本，并等报告写完后再打开。
+- **macOS 安装时 npm 下载依赖空闲超时**：识别 `EIDLETIMEOUT`，默认源失败后沿用现有逻辑切换镜像一次。
 - **`macos.yml` 里 `RELEASE_VERSION` 还写死着 `0.1.15`**：全局 `env`、`concurrency` 组名、
   发布说明正文里的三个文件名全是旧版本号。这条签名发布通道一直没触发，所以没人发现 ——
   一旦启用就会发错版本。现在版本只来自 `VERSION`（`version` 作业输出），
@@ -25,6 +30,8 @@
 
 ### 新增
 
+- **三平台发布**：在 Windows 门禁和双架构 macOS 构建通过后，发布同次 CI 的 Windows
+  便携包和两份 Mac 临时签名包，核对六个附件的 SHA-256 后公开。
 - **双机开发流程 [`docs/双机开发.md`](docs/双机开发.md) + `scripts/preflight.py`**：
   在 Windows 与 macOS 之间来回开发时，「忘了 pull / 忘了 push / 新机器钩子是关的 /
   两边各发一个版本」这四件事最容易出事。文档给了换机器的五步（离开前 push、到岗后
@@ -36,7 +43,7 @@
   但「打开终端、逐条粘贴命令」对 Windows 用户不友好。这个脚本**只读**（不删不改），
   一次跑完把系统版本、根卷格式、每个槽的体积/条目数/符号链接数、备份目录内容、
   日志里与备份相关的行写到桌面的 `dsh-tm-report-*.txt` 并自动打开。
-  没有 python 依赖（用 `sed` 抠 `install_base`），桌面写不了就退回用户目录再到 `/tmp`。
+  没有 python 依赖（用系统 `plutil` 读 `install_base`），桌面写不了就退回用户目录再到 `/tmp`。
 - **`test-docs-consistency` 增加第 13 项：shell 脚本必须是 LF 行尾**。CRLF 的
   `.sh` / `.command` 在 macOS 上会报 `bad interpreter: /bin/bash^M`，表现为「双击没反应」，
   而 Windows 上一点异常都看不出来。同时在 `.gitattributes` 里钉住 `*.command eol=lf`，
@@ -53,6 +60,9 @@
 
 ### 文档
 
+- **更新 v0.1.21 使用与验收说明**：标清 Release 与 Actions 中各平台的下载位置、Windows 截图的适用范围、
+  Apple Silicon 实机和双架构 CI 的方法与缺口，并记录 APFS 备份单次测量。Mac 成品测试用当前进程的日志
+  验证零槽和有槽两次启动，避免把上一次启动误当成通过。
 - **`docs/macos.md` 增加「真机验收：备份链路」**：macOS 的备份只能走「逐文件 Python 复制」
   （硬链接与 `robocopy` 都只在 Windows 上可用），所以慢是预期。这一节给出可照抄的命令 ——
   卸载前后各记几个数（体积 / 条目数 / 符号链接数）、从日志取 `已备份并核对通过 …（复制（硬链接不可用：not_windows））`

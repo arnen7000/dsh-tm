@@ -1,15 +1,16 @@
 # macOS
 
-DSH-TM builds for Apple Silicon (arm64) and Intel (x64) with macOS 13.5 as the
-minimum deployment target. GitHub Actions tests both architectures on macOS 15.
-Testing on 13.5 and the results from physical hardware are tracked separately.
-[v0.1.12 test coverage](test-coverage-v0.1.12.md)
+DSH-TM 提供 Apple Silicon（arm64）与 Intel（x64）构建。App 声明的最低部署目标为 macOS 13.5。
+实测的版本、环境与操作范围见下方[验收记录](#v0121-验收记录)。
 
 ## 使用 App
 
-1. 在 [GitHub Releases](https://github.com/arnen7000/dsh-tm/releases/latest) 下载对应架构的
-   App ZIP 和同名 `.sha256`。Apple Silicon 选 `macos-arm64`，Intel 选 `macos-x64`。
-2. 核对清单后解压，把 `DSH-TM.app` 移到「应用程序」。`v0.1.11-preview.1` 的包内名称为 `DS-Manager.app`。
+1. 从 [GitHub Releases](https://github.com/arnen7000/dsh-tm/releases/latest) 下载对应架构的 Mac ZIP 和同名 `.sha256`。
+   Apple Silicon 选 `macos-arm64-unsigned`，Intel 选 `macos-x64-unsigned`。
+   历史版本 v0.1.21 的 Mac ZIP 在 [对应的 Actions 产物](https://github.com/arnen7000/dsh-tm/actions/runs/46320604763)。
+2. 在包含 ZIP 和校验清单的目录运行 `shasum -a 256 -c DSH-TM-0.1.22-macos-arm64-unsigned.zip.sha256`。
+   Intel 将 `arm64` 换为 `x64`，其他版本用实际下载的文件名。通过后解压，把 `DSH-TM.app` 移到「应用程序」，
+   用 Finder 的「显示简介」核对版本。
 3. 双击启动，选择「安装官方版 dsh」或纳入已有 npm 版。管理器内置 Python/Tk、
    Node、npm 和 pnpm。首次安装槽和初始化 web profile 需要连接 npm 仓库。
 4. 用槽位卡片打开浏览器。需要从终端运行槽时，在槽目录运行
@@ -26,7 +27,8 @@ macOS 可能阻止首次启动。核对来源和 SHA-256 后，可按 [Apple 的
 安装结束时刷新槽位，并在窗口和日志里汇总成功与失败。遇到下载超时可重试，未完成的安装会清除暂存文件。
 
 维护者可在原生 Mac 上对解压后的包运行 `python3 scripts/test-macos-app.py --app /path/to/DSH-TM.app --dsh-version 0.2.2-rc.5`。
-该检查使用隔离配置验证安装、认证访问、启停、卸载备份和端口释放。进度窗和后台队列可用 `python3 scripts/test-macos-install-gui.py` 单独回归。在本机用 GitHub Actions 同款 Python 3.12 / Tk 9 执行这项原生窗口测试。
+该检查从成品启动零槽和有槽 GUI，再以隔离配置验证安装、认证访问、启停、卸载备份和端口释放。
+进度窗和后台队列可用 `python3 scripts/test-macos-install-gui.py` 在原生 Tk 中单独回归，安装结果由测试提供。
 
 App 和源码默认共用 `~/Library/Application Support/DSH-TM/config.json`。
 首次启动 Web 可能需要安装插件。等待 20 秒后，管理器会显示启动等候超时，CLI 默认返回失败，
@@ -43,8 +45,9 @@ python3 dsh-tm.py --config /path/to/old/config.json doctor --json
 
 ## 与 Windows 的使用差异
 
-- 两个平台共用六槽界面和 CLI JSON v1。安装、扫描和纳入、启停、体检与修复、
-  移出和接回、卸载与搬迁都在相同菜单下。
+- 两个平台共用最多六槽的管理界面和 CLI JSON v1。官方安装、扫描纳入、卸载或移出管理、
+  从备份恢复插件都从「设置 → 版本管理」进入。README 的截图在 Windows 上拍摄。
+  Mac 的系统菜单、窗口布局和滚动行为受原生 Tk 与 macOS 窗口系统影响。
 - Windows 便携包从程序目录读配置。macOS 的配置与日志默认位于
   `~/Library/Application Support/DSH-TM`。打开槽目录和浏览器时调用 macOS 的默认程序。
 - macOS 槽内使用 `.command`。启动和 CLI 入口使用槽内 Node，可在管理器关闭后运行。
@@ -52,6 +55,26 @@ python3 dsh-tm.py --config /path/to/old/config.json doctor --json
   将旧停止脚本移到别处，再用「槽体检 → 修复」补上缺失的停止脚本。
 - Windows 可在体检中把旧 PATH Node 固定到槽内。macOS 新装槽自带 Node 和 npm，
   旧配置仍可使用共享 Node。迁移旧数据时保留来源目录后，可重新纳入已有安装。
+- Mac 的卸载备份使用逐文件复制与校验。Windows 上的同卷 NTFS 硬链接和 `robocopy` 快路仅在 Windows 可用。
+
+## v0.1.21 验收记录
+
+验收对象为发布标签提交 `c43215f`，GitHub Actions 运行
+[`46320604763`](https://github.com/arnen7000/dsh-tm/actions/runs/46320604763)。
+
+| 环境 | 验证范围 | 方法 |
+| --- | --- | --- |
+| **实体 Apple Silicon，macOS 27.0.1** | Apple Silicon ZIP 校验、App 启动、dsh `0.2.0-rc.2` 和 `0.2.2-rc.1` 的安装、HTTP 认证、启停、备份与卸载 | 校验 Actions 外层产物与内层 ZIP，使用独立 HOME、配置、端口和安装目录。复用隔离 npm 缓存。App 级脚本启动成品 GUI，槽安装和卸载使用共享实现，启停与状态调用成品 CLI |
+| **同一实体 Mac，Python 3.12.15 / Tk 9** | 设置窗启动、关键菜单按钮、内容滚动和窗口单例。安装进度的显示、转后台与恢复 | 在发布标签源码上调用原生 Tk 按钮和滚动控件。进度测试使用受控安装结果 |
+| **同一实体 Mac，APFS** | 15,000 个生成小文件共 120 MB，另含一个符号链接。复制和程序内校验 3.10 秒，完整卸载 5.21 秒 | 共享卸载入口的单次测量。逐文件 SHA-256 比对通过，保留链接记录和插件清单，槽目录已删除 |
+| **GitHub Actions，macOS 15 arm64 / x64** | 两种构建、源码回归、解包的 App 级生命周期 | 两个架构作业通过。脚本覆盖 dsh `0.2.2-rc.1` 和 `0.2.2-rc.5`，第二次运行跳过 GUI 启动 |
+| **GitHub Actions，`windows-latest` x64** | 门禁、便携包构建和解包后的 CLI 冒烟 | 发版运行的 Windows 作业通过。Windows 桌面人工点检见各次历史记录 |
+
+本次未完成 v0.1.21 成品内通过鼠标或键盘逐按钮进行的安装、纳入、确认卸载和插件恢复。
+实体 Intel Mac、macOS 13.5、物理双屏与不同缩放、物理触控板滚动和拖动吸附、全新账户的 Gatekeeper 首启、Apple 公证、
+干净 npm 缓存的公网端到端安装、Windows 10/11 桌面逐项点检、源码环境 Python 3.8 / Tk 8.6 均未在本轮实测。
+旧版 v0.1.15 的图形化旧槽接回和卸载有单独记录。
+[v0.1.15 验收记录](https://github.com/arnen7000/dsh-tm/blob/v0.1.15/docs/test-coverage-v0.1.15.md)
 
 ## 环境自检
 

@@ -779,6 +779,23 @@ try:
         rc == 0 and any("--registry" in c and c[0] == "install" for c in calls),
         "rc=%s calls=%s" % (rc, calls))
 
+    calls[:] = []
+    def _install_idle_timeout(node_exe, npm_cli, args, cwd=None):
+        calls.append(list(args))
+        if args[0] == "view":
+            return (0, "1.0.0")
+        if "--registry" in args:
+            return (0, "ok")
+        return (1, "npm error code EIDLETIMEOUT\n"
+                   "npm error Invalid response body while trying to fetch a dependency")
+    O._run_npm = _install_idle_timeout
+    rc, out = O._npm_install_slot(os.path.join(nd, "node.exe"), slot, "1.0.0")
+    attempts = [args for args in calls if args[0] == "install"]
+    chk("install 遇到 npm EIDLETIMEOUT 时只换镜像重试一次",
+        rc == 0 and len(attempts) == 2 and "--registry" not in attempts[0]
+        and attempts[1][-2:] == ["--registry", O.FALLBACK_REGISTRY],
+        "rc=%s attempts=%s" % (rc, attempts))
+
     # ⑦c 预检里 npm 用 rc=1 报网络错 → 不能误判成「版本不存在」
     def _view_net_rc1(node_exe, npm_cli, args, cwd=None):
         calls.append(list(args))
