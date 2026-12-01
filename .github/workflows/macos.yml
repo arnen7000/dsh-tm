@@ -138,6 +138,54 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/publish-unsigned-release.sh release-assets
 
+  recover-unsigned:
+    name: Resume publishing verified release assets
+    if: >-
+      github.repository == 'arnen7000/dsh-tm' && github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      startsWith(github.event.head_commit.message, 'chore(release): recover unsigned run ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: dsh-tm-unsigned-release
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the original build and resume its draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          first_line=${HEAD_MESSAGE%%$'\n'*}
+          pattern='^chore\(release\): recover unsigned run ([0-9]+) (untagged-[0-9a-f]+)$'
+          [[ "$first_line" =~ $pattern ]]
+          export RELEASE_SOURCE_RUN=${BASH_REMATCH[1]} RELEASE_DRAFT_SLUG=${BASH_REMATCH[2]}
+          export RELEASE_VERSION=$(cat VERSION)
+          run_api="repos/$GH_REPO/actions/runs/$RELEASE_SOURCE_RUN"
+          source=$(gh api "$run_api")
+          export RELEASE_SOURCE_SHA=$(jq -er '
+            select(.path == ".github/workflows/macos.yml" and .event == "push"
+                   and .head_branch == "main" and .status == "completed") | .head_sha' <<< "$source")
+          jobs=$(gh api "$run_api/jobs?per_page=100")
+          for job in 'Build macOS (arm64)' 'Build macOS (x64)' \
+                     'Verify and build Windows portable package / test-and-build' \
+                     'Run Windows release checks / windows'; do
+            jq -e --arg name "$job" 'any(.jobs[]; .name == $name and .conclusion == "success")' \
+              <<< "$jobs" >/dev/null
+          done
+          [[ "$(gh api "repos/$GH_REPO/commits/v$RELEASE_VERSION" --jq .sha)" == "$RELEASE_SOURCE_SHA" ]]
+          for artifact in macos-arm64-unsigned macos-x64-unsigned windows-portable; do
+            gh run download "$RELEASE_SOURCE_RUN" --name "$artifact" --dir release-assets
+          done
+          bash scripts/publish-unsigned-release.sh release-assets
+
   check-signing-environment:
     name: Check human approval for macOS signing
     if: >-
