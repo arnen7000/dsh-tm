@@ -30,20 +30,35 @@ def packaged_cli(base_args, *command):
     return json.loads(result.stdout)
 
 
-def verify_gui_start(exe, config):
+def verify_gui_start(exe, config, expected_slot=None):
     output_path = config.parent / "gui.log"
     manager_log = Path(dsh_platform.log_path(str(config)))
     with output_path.open("wb") as output:
         proc = subprocess.Popen([str(exe), "--config", str(config)],
                                 stdout=output, stderr=output)
+        startup = "=== 管理器启动 pid=%d ===" % proc.pid
         try:
-            # The startup snapshot is written by a callback in the Tk event loop.
+            # A previous launch using this same config can leave a complete
+            # snapshot in the log. The current process must reach the Tk loop.
             deadline = time.monotonic() + 30
             while time.monotonic() < deadline and proc.poll() is None:
                 if manager_log.exists():
                     log_text = manager_log.read_text(encoding="utf-8", errors="replace")
-                    if "=== 启动快照结束 ===" in log_text:
-                        print("Packaged GUI startup completed", flush=True)
+                    _, marker, current_log = log_text.rpartition(startup)
+                    if marker and "=== 启动快照结束 ===" in current_log:
+                        if expected_slot is not None:
+                            assert "[%s] 端口=" % expected_slot in current_log
+                        assert not any(message in current_log for message in (
+                            "Traceback", "后台操作的结果处理失败", "打开设置窗口失败",
+                        )), "Unexpected GUI startup error in the current run"
+                        assert not any("[体检]" in line and "警告" in line
+                                       for line in current_log.splitlines()), "Unexpected slot health warning"
+                        diagnostics = output_path.read_text(encoding="utf-8", errors="replace")
+                        assert not any(message in diagnostics for message in (
+                            "Traceback", "TclError", "Fatal Python error",
+                        )), "Unexpected Python or Tk startup diagnostic"
+                        print("Packaged GUI startup completed (%s)" %
+                              (expected_slot or "no slots"), flush=True)
                         return
                 time.sleep(0.25)
             raise RuntimeError("GUI startup did not complete (exit %s): %s" %
@@ -136,6 +151,8 @@ def run(app, gui=True, dsh_version=DSH_VERSION):
         args = [str(exe), "--cli", "--config", str(config), "--json"]
         listed = packaged_cli(args, "list")
         assert listed["schema_version"] == 1 and listed["count"] == 1
+        if gui:
+            verify_gui_start(exe, config, expected_slot=key)
         logfile = home / "service.log"
         port = slot["port"]
         tracked = dsh_slot_process.spawn_slot(

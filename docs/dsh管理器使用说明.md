@@ -1,6 +1,7 @@
 # DSH 管理器使用手册
 
-本文覆盖 Windows x64 便携版和 macOS App。从零槽开始，依次完成安装、启停、登录和数据保护。内部实现见[架构、可靠性与性能](架构与性能.md)。
+本文覆盖 Windows x64 便携版和 macOS App。批处理、PowerShell、桌面快捷方式和 Windows 截图对应 Windows。
+Mac 下载、界面差异和实测范围见 [macOS 使用说明](macos.md#v0121-验收记录)。内部实现见[架构、可靠性与性能](架构与性能.md)。
 
 ---
 
@@ -41,7 +42,7 @@
 | 需要 | 要求 | 用在哪 |
 |---|---|---|
 | **Windows** | 10 / 11 x64 | 解压后双击 `start-manager.bat` |
-| **macOS** | Apple Silicon（arm64）或 Intel（x64），最低部署目标 13.5 | 下载对应架构的 ZIP 并打开 `DSH-TM.app`。实测环境见当期 Release |
+| **macOS** | Apple Silicon（arm64）或 Intel（x64），最低部署目标 13.5 | 按 [Mac 下载步骤](macos.md#使用-app) 获取 App。v0.1.21 的实体机验收使用 Apple Silicon／macOS 27.0.1 |
 | **Python** | App 和便携版自带。源码需要带 tkinter 的 Python | macOS 源码要求 Tk 8.6 或更新，构建使用 Python 3.12.15 / Tk 9 |
 | **Node** | ≥ 22.19（新版 dsh 要 ≥ 24.9） | 管理器**包内自带** `runtime\node`，装槽时拷进新槽。**你不用自己装** |
 | **浏览器** | 任选一个已有的 | 打开 dsh 网页版。**不自动安装任何浏览器** |
@@ -54,7 +55,8 @@
 
 ## 3. 安装与首次启动
 
-从 [GitHub Releases](https://github.com/arnen7000/dsh-tm/releases) 下载 ZIP 和同名的 SHA-256 文件，核对校验值后再解压。macOS 选择 `macos-arm64` 或 `macos-x64`，按 [macOS 使用说明](macos.md) 启动 App。Windows 用户使用下面的便携包入口。
+Windows 从 [GitHub Releases](https://github.com/arnen7000/dsh-tm/releases) 下载便携 ZIP，按发布说明核对 SHA-256，再使用下面的入口。
+Mac 用户按 [macOS 使用说明](macos.md#使用-app) 下载并校验对应芯片的 App。v0.1.21 的 Mac ZIP 位于同一提交的 GitHub Actions 产物。
 
 | 你怎么用 | 做什么 |
 |---|---|

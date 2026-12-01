@@ -1,8 +1,9 @@
 # DSH Version Manager · User Guide
 
 > This is the English edition of `docs/dsh管理器使用说明.md`. The Chinese edition is
-> the authoritative one when they differ. Other documents under `docs/` are currently
-> Chinese only.
+> the authoritative one when they differ. The steps and screenshots here cover
+> the Windows x64 portable package. For Mac downloads, setup, and the tested
+> environments, see [macOS setup and verification](macos.md).
 
 ## 1. What it manages
 

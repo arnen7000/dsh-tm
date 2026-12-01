@@ -17,10 +17,10 @@ Windows or macOS machine, and drive them all from a single window.
 **Up to 6 versions.** GUI in **Chinese and English** (switch in Settings, takes effect immediately).
 
 > ### ⬇ Download
-> Download the package for your platform from the [latest GitHub release](https://github.com/arnen7000/dsh-tm/releases/latest).
+> Check the version and attachments in the [latest GitHub release](https://github.com/arnen7000/dsh-tm/releases/latest).
 >
 > - **Windows x64** — unzip the package ending in `-portable.zip` and double-click `start-manager.bat`.
-> - **Mac** — choose `macos-arm64` for Apple Silicon or `macos-x64` for Intel. Unzip and open `DSH-TM.app`. See [macOS setup](docs/macos.md).
+> - **Mac** — from the release assets choose `macos-arm64-unsigned` for Apple Silicon or `macos-x64-unsigned` for Intel. See [macOS setup](docs/macos.md) for checksum verification and installation.
 >
 > Both packages include Python and Node.
 
@@ -64,21 +64,16 @@ listed as unverified rather than "should work".
 
 | Platform | Scope | Evidence | Status |
 |---|---|---|---|
-| **Windows 10 / 11 x64** | everything | 22 offline suites + portable-package smoke test + manual pass | ✅ verified |
-| **Windows 10 / 11 x64** | hard-link backup fast path | measured 14.8 s / 15,000 files; regression `test-slot-ops` J9 (2,000 files must be `nlink>=2`) | ✅ verified |
-| **macOS 13.5+ (arm64 / x64)** | build, launch, install / start / stop inside the app | CI: every `scripts/test-*.py` + `test-macos-app.py --app` + native window test | ⚠️ **CI only, not verified on real hardware** |
-| **macOS** | hard-link backup fast path | `_hardlink_tree()` returns `link_error=not_windows` | ❌ **never used; backups are plain copies** (an order of magnitude slower) |
-| **macOS** | performance numbers | none | ❌ no data |
-| **Windows Server / LTSC / N** | everything | none | ❌ untested |
-| **Linux** | — | no package | ❌ unsupported |
+| **Windows x64, `windows-latest` CI** | Portable build, extracted CLI smoke test, source regressions | [v0.1.21 build](https://github.com/arnen7000/dsh-tm/actions/runs/46320604763) | Automated |
+| **Windows 10 / 11 x64** | Same-volume NTFS hard-link backup | Historical result of 14.8 s for 15,000 files and `test-slot-ops` J9/J9b | Verified for this path. Windows desktop testing was outside this round |
+| **macOS 15 arm64 / x64 CI** | Build, extracted GUI startup and slot lifecycle | [v0.1.21 build](https://github.com/arnen7000/dsh-tm/actions/runs/46320604763) | Both architectures passed |
+| **Physical Apple Silicon, macOS 27.0.1** | v0.1.21 GUI startup and real slot lifecycle. Native Tk settings checks. APFS backup measurement | [Local test environments and methods](docs/macos.md#v0121-验收记录) | Verified for the listed scenarios |
+| **Physical Intel Mac, macOS 13.5, physical dual displays** | Hardware and system compatibility | 13.5 is the declared deployment target | Untested in this round |
+| **Windows Server / LTSC / N, Linux** | Desktop compatibility | No current results for those Windows editions. Linux has no release package | Untested in this round |
 
-Two things people misread:
-
-1. **The code is cross-platform, the verification is not.** There are macOS / Linux branches in
-   `dsh_platform.py` and CI runs the whole suite on macOS, but the primary verification and all
-   performance numbers come from Windows.
-2. **"macOS build exists" is not "macOS behaves the same".** The backup fast path only works on
-   Windows/NTFS; on macOS a backup copies every file.
+The README screenshots were taken on Windows. macOS uses its native window system for
+menus, window management, and scrolling. Same-volume NTFS backups can use hard links on
+Windows. macOS backups copy and verify files individually.
 
 ## Quick start
 

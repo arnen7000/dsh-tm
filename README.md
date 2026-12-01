@@ -16,16 +16,18 @@ macOS 用户可按 [macOS 使用说明](docs/macos.md) 安装 App 或从源码�
 **支持 1~6 个版本并存。**
 
 > ### ⬇ 下载
-> 在 [GitHub Releases](https://github.com/arnen7000/dsh-tm/releases/latest) 下载对应平台的安装包。
+> 在 [GitHub Releases](https://github.com/arnen7000/dsh-tm/releases/latest) 查看版本和附件。
 >
 > - **Windows x64** 选文件名以 `-portable.zip` 结尾的安装包，解压后双击 `start-manager.bat`。
-> - **Mac** 根据芯片选 `macos-arm64` 或 `macos-x64`，解压后打开 `DSH-TM.app`。见 [macOS 使用说明](docs/macos.md)。
+> - **Mac** 在 Release 附件中根据芯片选 `macos-arm64-unsigned` 或 `macos-x64-unsigned`，按 [macOS 使用说明](docs/macos.md) 验证并解压。
 >
 > Python 和 Node 已随包提供。
 
 ---
 
 ## 界面
+
+下方为 Windows 截图。macOS 使用相同的核心管理入口与原生窗口和菜单，具体行为见 [macOS 使用说明](docs/macos.md)。
 
 ![主界面](docs/images/main-window.jpg)
 
@@ -716,20 +718,15 @@ dsh 官方文档站（`deepseek-harness.github.io`）在国内可能打不开，
 
 | 平台 / 场景 | 内容 | 证据 | 状态 |
 |---|---|---|---|
-| **Windows 10 / 11 x64** | 全部功能 | 23 套离线回归 + 便携包冒烟（解压后真跑 CLI）+ 人工点检 | ✅ 已验证 |
-| **Windows 10 / 11 x64** | 备份硬链接快路 | 实测 15,000 文件 14.8 秒；回归 `test-slot-ops` J9/J9b（2,000 文件必须 `nlink≥2`） | ✅ 已验证 |
-| **Windows 10 / 11 x64** | 中文 / 英文界面 | `test-i18n` 逐条对账（1300+ 文案） | ✅ 已验证 |
-| **macOS 13.5+（arm64 / x64）** | 构建、启动、App 内安装 / 启停 / 卸载 | CI：全量 `scripts/test-*.py` + `test-macos-app.py --app` + 原生窗口测试 | ⚠️ **CI 已验证，未在真机验收** |
-| **macOS** | 备份**硬链接快路** | `_hardlink_tree()` 在非 Windows 直接返回 `link_error=not_windows` | ❌ **不生效，一律走复制**（比 Windows 慢一个量级） |
-| **macOS** | 性能数字（备份耗时、冷启动） | 无 | ❌ **没有数据** |
-| **Windows Server / LTSC / N 版** | 全部 | 无 | ❌ 未实测 |
-| **Linux** | — | 无发布包 | ❌ 不支持 |
+| **Windows x64，`windows-latest` CI** | 便携包构建、解包后的 CLI 冒烟和源码回归 | [v0.1.21 构建记录](https://github.com/arnen7000/dsh-tm/actions/runs/46320604763) | 已自动化验证 |
+| **Windows 10 / 11 x64** | NTFS 同卷硬链接备份 | 历史测量 15,000 文件用时 14.8 秒，`test-slot-ops` J9/J9b 守住硬链接判据 | 已测该路径，本轮未做 Windows 桌面点检 |
+| **macOS 15 arm64 / x64 CI** | 构建、解包后的 GUI 启动和槽生命周期 | [v0.1.21 构建记录](https://github.com/arnen7000/dsh-tm/actions/runs/46320604763) | 两种架构均通过 |
+| **实体 Apple Silicon，macOS 27.0.1** | v0.1.21 成品启动和真实槽生命周期。原生 Tk 设置窗检查。APFS 备份计时 | [本机验证环境与方法](docs/macos.md#v0121-验收记录) | 已测所列场景 |
+| **实体 Intel Mac、macOS 13.5、物理双屏** | 硬件与系统兼容性 | 13.5 为最低部署目标 | 本轮未实测 |
+| **Windows Server / LTSC / N、Linux** | 桌面兼容性 | Windows 特殊版本暂无实测，Linux 暂无发行包 | 本轮未实测 |
 
-> 两处容易误解的地方：
-> 1. **功能代码是跨平台的，验证不是。** 代码里有 macOS / Linux 分支（`dsh_platform.py`），
->    CI 也会在 macOS 上跑全部回归，但**主力验证和性能数据都在 Windows**。
-> 2. **「macOS 有构建」≠「macOS 功能等价」。** 备份快路只在 Windows/NTFS 上生效；
->    macOS 上备份是逐文件复制，几百 MB 的槽会明显更慢。
+Windows 的同卷 NTFS 备份可使用硬链接。macOS 备份逐文件复制并校验。
+两平台测量的机器、数据和路径各异，具体条件见 [性能基线](docs/基线.md#五性能基线)。
 
 ### 6.2 权限
 

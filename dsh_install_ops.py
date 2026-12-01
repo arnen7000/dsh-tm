@@ -1331,7 +1331,7 @@ def _run_npm_cached(node_exe, npm_cli, args, cwd=None, progress=None):
 # 不是负数 —— 旧代码只在 `rc < 0` 时换镜像，于是下载中断（实测 5 分钟白等）
 # 之后直接报失败，镜像一次都没试过。
 _NET_SIGNATURES = (
-    "econnreset", "econnrefused", "etimedout", "eai_again", "enotfound",
+    "econnreset", "econnrefused", "etimedout", "eidletimeout", "eai_again", "enotfound",
     "network aborted", "network request to", "network connectivity",
     "socket hang up", "epipe", "err_socket_closed", "fetch failed",
 )
